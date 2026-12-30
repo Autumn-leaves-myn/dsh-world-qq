@@ -133,7 +133,7 @@ POST { "audio": "<原曲 base64>", "filename": "晴天.mp3", "model": "音色名
 1. **DSH**：`0.4.0-rc.1` 或兼容版本（见 `package.json` 的 `engines.dsh`）
 2. **dsh-world**：已安装并创建过至少一个世界，且 `<DSH_HOME>/worlds/<worldId>/archive.sqlite` 已存在
 3. **pnpm**：`dsh plugin` 会把包管理命令转发给 pnpm
-4. **OneBot v11 实现**：如 SnowLuma、NapCat 等，已登录机器人 QQ 并提供 WebSocket 地址
+4. **OneBot v11 实现**：如 SnowLuma、NapCat 等，已登录机器人 QQ 并提供 WebSocket 地址（NapCat 兼容性见「NapCat 接入说明」）
 5. **QQ 空间扩展（可选）**：需要 QQ 空间工具时，OneBot 实现需支持 SnowLuma 空间扩展
 
 > 建议先把 `dsh-world` 原生 QQ 关掉。插件检测到 `world.json` 里 `qqEnabled: true` 时会拒绝连接，避免两个 QQ 通道同时抢消息。除非明确调试，否则不要用 `forceStart: true` 绕过。
@@ -183,6 +183,37 @@ dsh --profile web --dump-config
 ## 建议同步安装插件
 
 1. **`dsh-xiaomi-tts`**：语音发送目前适配 `dsh-xiaomi-tts`，需要安装并启用后才能使用 QQ 发语音功能（模型在回复里写 `[[tts:要念的文字]]`）。未安装时文字聊天、语音识别和本地语音消息发送不受影响，只是 TTS 合成不可用。
+
+---
+
+## NapCat 接入说明
+
+NapCat 可以通过 OneBot v11 正向 WebSocket 接入本插件。**核心聊天链路适配 NapCat，但 SnowLuma 专属扩展不可用。**
+
+### 接入步骤
+
+1. 在 NapCat 中登录机器人 QQ，启用 OneBot v11 的 **WebSocket 服务器**（正向 WS），记下监听端口和 Token。
+2. 在「世界 QQ」配置页填写：
+   - `wsUrl`：`ws://127.0.0.1:<端口>`，例如 `ws://127.0.0.1:3001`
+   - `accessToken`：NapCat 配置的 Token，建议在配置页填写，不写入 YAML
+   - `ownerQQ`、`allowPrivate`、`allowGroups` 按实际情况填写
+3. 保存后重启或重载插件，在「诊断与日志」点「测试连接」确认连接状态和机器人账号。
+4. NapCat 的启动和 WebUI 由 NapCat 自己管理，`clientPath` 和「启动 SnowLuma」按钮仅适用于 SnowLuma。
+
+### NapCat 兼容性表
+
+| 功能 | 兼容性 | 说明 |
+| --- | --- | --- |
+| 私聊/群聊消息、白名单、`@`/关键词触发 | 可用 | 使用标准 OneBot v11 消息收发 |
+| 图片、视频、语音、文件 | 可用（有条件） | 文件依赖 `upload_group_file` / `upload_private_file` 传本地路径，NapCat 与 DSH 需同机或能访问同一路径；Docker/远程部署可能失败 |
+| 引用回复、合并转发、撤回、表情回应、群成员、群历史 | 可用 | 使用常见 OneBot v11 动作；群聊合并转发走 `send_group_forward_msg`，私聊会退化为普通消息 |
+| 语音识别 | 可用 | NapCat 不提供 `fetch_ptt_text` / `get_record_text` 时，自动回退本地 `speechToText` 或 HTTP ASR |
+| TTS 发语音 | 需实测 | 依赖 `dsh-xiaomi-tts`，并确认 NapCat 能接收对应音频格式的 `record` 段 |
+| 收藏表情按名称/序号发送 | 受限 | `fetch_custom_face_detail` / `send_custom_face` 是 SnowLuma 扩展，NapCat 下可能失败；建议用 `[[sticker:房间内图片路径]]` 发送本地表情图片 |
+| 文件流式兜底 | 不可用 | `upload_file_stream` 是 SnowLuma 扩展，NapCat 下会跳过，只走直接上传 |
+| 群戳一戳 | 受限 | 插件先调 `group_poke`，失败回退 `send_poke`；NapCat 若只支持后者，群戳行为可能不一致 |
+| QQ 空间工具、`qzoneWatch` | 不可用 | 依赖 SnowLuma 空间扩展；相关工具会返回失败提示，不影响普通聊天 |
+| 启动 SnowLuma 按钮 | 不适用 | NapCat 使用自己的启动方式和 WebUI |
 
 ---
 
