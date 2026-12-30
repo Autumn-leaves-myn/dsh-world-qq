@@ -1,7 +1,7 @@
 window.__ModuleLoader__.load({
   id: 'dsh-world-qq',
-  factory(require) {
-    const React = require('react')
+  factory(loadDependency) {
+    const React = loadDependency('react')
     const h = React.createElement
     const { useCallback, useEffect, useMemo, useState } = React
 
@@ -142,15 +142,6 @@ window.__ModuleLoader__.load({
       const data = await response.json().catch(() => ({}))
       if (!response.ok || data.ok === false) throw new Error(data.error || `请求失败（HTTP ${response.status}）`)
       return data
-    }
-
-    function parseObjectText(text, name) {
-      const raw = String(text ?? '').trim()
-      if (!raw) return {}
-      let value
-      try { value = JSON.parse(raw) } catch (error) { throw new Error(`${name} 不是合法 JSON：${error.message}`) }
-      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${name} 必须是 JSON 对象`)
-      return value
     }
 
     function fromConfig(cfg) {
@@ -623,7 +614,6 @@ window.__ModuleLoader__.load({
       const providerOptions = speech.providers || []
       const languageOptions = ['', 'auto', 'zh', 'en', 'yue', 'ja', 'ko']
       if (draft.asr.language && !languageOptions.includes(draft.asr.language)) languageOptions.push(draft.asr.language)
-      const providerKnown = providerOptions.some(provider => provider.id === draft.asr.provider)
 
       function renderField(label, value, onChange, opts = {}) {
         return h(Field, { label, hint: opts.hint },
@@ -1189,7 +1179,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'wqq-grid2' },
               renderField('接口地址', draft.qq.imagegenBaseUrl, value => patchQq({ imagegenBaseUrl: value }), { hint: '例如 https://api.openai.com/v1；会补上 /images/generations' }),
               renderField('模型', draft.qq.imagegenModel, value => patchQq({ imagegenModel: value }), { hint: '例如 gpt-image-1；留空用服务默认' }),
-              renderField('尺寸', draft.qq.imagegenSize, value => patchQq({ imagegenSize: value }), { hint: '默认 1024x1024' }),
+              renderField('尺寸', draft.qq.imagegenSize, value => patchQq({ imagegenSize: value }), { hint: '宽x高，例如 1024x1024；格式不对会自动用默认尺寸' }),
               renderField('最低权限', draft.qq.imagegenMinLevel, value => patchQq({ imagegenMinLevel: value }), { type: 'number', hint: '1 到 5，默认 2' }),
               renderField('保存目录', draft.qq.imagegenDir, value => patchQq({ imagegenDir: value }), { hint: '相对角色房间，例如 qq生图' }),
             ),
@@ -1211,7 +1201,7 @@ window.__ModuleLoader__.load({
               hint: '自动从聊天里收集和复用梗',
               onChange: value => patchQq({ memeEnabled: value }),
             }),
-            renderField('同步地址', draft.qq.memeSyncUrl, value => patchQq({ memeSyncUrl: value }), { hint: '可选；远程 JSON 数组，按名称合并' }),
+            renderField('同步地址', draft.qq.memeSyncUrl, value => patchQq({ memeSyncUrl: value }), { hint: '暂未启用：目前不会自动拉取或手动同步，填了不生效' }),
           ),
           h(Card, { title: 'B 站视频解析', desc: '收到 BV 号或分享链接时补充标题、UP 主和封面。' },
             h('div', { className: 'wqq-grid2' },

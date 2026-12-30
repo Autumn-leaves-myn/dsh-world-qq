@@ -93,7 +93,7 @@ DSH 原生 QQ 通道能用，但扩展能力有限。本插件把 QQ 传输层�
 
 - **生图**：`draw_image` 调用 OpenAI 兼容的 `/images/generations`，结果存进房间并直接发到当前会话；API Key 存在 DSH 凭据 `dsh-world-qq/imagegen-api-key`，画图有最低权限限制
 - **点歌**：曲库就是房间里的点歌目录，`/sing 歌名` 或 `sing_song` 工具按文件名匹配后以 QQ 语音发送；配置 `rvcEndpoint` 时可把歌交给外部服务翻唱（插件本身不做模型推理）
-- **梗库**：`lookup_meme` / `record_meme` 或 `/meme 关键词`，数据在世界的 `qq-memes.jsonl`，可手工编辑；配置 `memeSyncUrl` 时能从远程 JSON 增量导入
+- **梗库**：`lookup_meme` / `record_meme` 或 `/meme 关键词`，数据在世界的 `qq-memes.jsonl`，可手工编辑；`memeSyncUrl` 只是预留配置项，同步触发还没接上，填了暂不生效
 - **B 站**：收到 BV 号、av 号或 b23.tv 短链时补充标题、UP 主、时长、简介与封面；也可以用 `bilibili_video` 工具主动解析。只调用公开接口，不下载正片
 
 翻唱服务契约（`rvcEndpoint`）：
@@ -102,6 +102,8 @@ DSH 原生 QQ 通道能用，但扩展能力有限。本插件把 QQ 传输层�
 POST { "audio": "<原曲 base64>", "filename": "晴天.mp3", "model": "音色名" }
 -> 音频二进制（wav/mp3/ogg）或 { "audio_b64": "...", "extension": ".wav" }
 ```
+
+翻唱结果写到曲库目录下的 `翻唱/` 子目录，`song_list` 扫描时会跳过它，避免翻唱作品混进曲目列表。
 
 ### 可靠发送
 
@@ -518,14 +520,14 @@ dsh plugin --profile <profile> remove dsh-world-qq
 | `imagegenEnabled` | `false` | 启用生图 |
 | `imagegenBaseUrl` | 空 | OpenAI 兼容网关地址；空的 `/v1` 会自动补 |
 | `imagegenModel` | 空 | 生图模型名，留空用服务默认 |
-| `imagegenSize` | `1024x1024` | 默认图片尺寸 |
+| `imagegenSize` | `1024x1024` | 图片尺寸，格式 `宽x高`（如 `1024x1024`）；不合法的值会被忽略并用默认尺寸 |
 | `imagegenDir` | `qq生图` | 生图保存目录（相对角色房间） |
 | `imagegenMinLevel` | `2` | 画图所需最低权限，1–5 |
 | `songEnabled` | `false` | 启用点歌 |
 | `songDir` | `qq点歌` | 曲库目录（相对角色房间） |
 | `rvcEndpoint` | 空 | 可选的外部翻唱服务地址 |
 | `memeEnabled` | `false` | 启用梗知识库 |
-| `memeSyncUrl` | 空 | 可选的远程梗库 JSON 地址 |
+| `memeSyncUrl` | 空 | 预留的远程梗库 JSON 地址（暂未启用，填了不生效） |
 | `bilibiliEnabled` | `false` | 启用 B 站解析 |
 | `bilibiliAutoPreview` | `true` | 收到链接时自动补充视频信息 |
 | `bilibiliSaveCover` | `true` | 保存封面到房间 |
@@ -669,7 +671,7 @@ QQ 参数按以下顺序合并，后面的覆盖前面的：
 | `<world>/room/qq表情库` | 表情库图片（按机器人账号分目录） |
 | `<world>/room/qq图片预览` | GIF 网格、长图分段、视频分镜的预览图 |
 | `<world>/room/qq生图` | 模型生成的图片 |
-| `<world>/room/qq点歌` | 曲库（主人自己放的音频）与翻唱结果 |
+| `<world>/room/qq点歌` | 曲库（主人自己放的音频）；翻唱结果存在 `qq点歌/翻唱`，不会被当成曲目列出 |
 | `<world>/room/qqB站` | B 站视频封面 |
 
 敏感信息处理：
