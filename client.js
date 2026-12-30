@@ -17,11 +17,20 @@ window.__ModuleLoader__.load({
       .wqq-title { margin: 0; font-size: 21px; font-weight: 680; letter-spacing: -0.01em; }
       .wqq-subtitle { margin: 5px 0 0; color: var(--dsw-alias-label-secondary, #6b7280); font-size: 12.5px; line-height: 1.45; }
       .wqq-layout { display: flex; align-items: flex-start; gap: 18px; }
-      .wqq-nav { width: 178px; flex: 0 0 178px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; }
-      .wqq-nav button { appearance: none; border: 1px solid transparent; background: transparent; color: var(--dsw-alias-label-primary, #1f2328); text-align: left; padding: 9px 12px; border-radius: 9px; cursor: pointer; font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+      .wqq-nav { width: 208px; flex: 0 0 208px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 12px; padding: 12px 8px; background: var(--dsw-alias-bg-layer-1, #fff); border: 1px solid var(--dsw-alias-border-l1, #e1e4e8); border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.03); }
+      .wqq-nav-group { display: flex; flex-direction: column; gap: 1px; padding-bottom: 10px; }
+      .wqq-nav-group:last-child { padding-bottom: 0; }
+      .wqq-nav-group-label { padding: 0 10px 5px; font-size: 10.5px; font-weight: 650; letter-spacing: .12em; color: var(--dsw-alias-label-secondary, #6b7280); opacity: .75; }
+      .wqq-nav button { position: relative; appearance: none; border: none; background: transparent; color: var(--dsw-alias-label-primary, #1f2328); text-align: left; padding: 8px 10px; border-radius: 9px; cursor: pointer; font: inherit; font-size: 13px; line-height: 1.35; display: flex; align-items: center; gap: 9px; transition: background-color .16s ease, color .16s ease; }
       .wqq-nav button:hover { background: var(--dsw-alias-bg-layer-2, #f0f2f5); }
-      .wqq-nav button.active { background: var(--dsw-alias-bg-layer-1, #fff); border-color: var(--dsw-alias-border-l1, #e1e4e8); color: var(--dsw-alias-brand-primary, #4d6bfe); font-weight: 650; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
-      .wqq-nav-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .55; }
+      .wqq-nav button:focus-visible { outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #4d6bfe) 55%, transparent); outline-offset: 1px; }
+      .wqq-nav button.active { background: color-mix(in srgb, var(--dsw-alias-brand-primary, #4d6bfe) 9%, transparent); color: var(--dsw-alias-brand-primary, #4d6bfe); font-weight: 620; }
+      .wqq-nav button.active::after { content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 2px; height: 15px; border-radius: 2px; background: currentColor; }
+      .wqq-nav-icon { width: 16px; height: 16px; flex: 0 0 auto; opacity: .6; transition: opacity .16s ease; }
+      .wqq-nav button:hover .wqq-nav-icon { opacity: .8; }
+      .wqq-nav button.active .wqq-nav-icon { opacity: 1; }
+      .wqq-nav-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      @media (prefers-reduced-motion: reduce) { .wqq-nav button, .wqq-nav-icon { transition: none; } }
       .wqq-content { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
       .wqq-card { background: var(--dsw-alias-bg-layer-1, #fff); border: 1px solid var(--dsw-alias-border-l1, #e1e4e8); border-radius: 14px; padding: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.03); }
       .wqq-card-head { margin-bottom: 14px; }
@@ -67,7 +76,7 @@ window.__ModuleLoader__.load({
       .wqq-note-warn { border-color: var(--dsw-alias-state-warn-primary, #b7791f); background: var(--dsw-alias-bg-layer-1, #fff); color: var(--dsw-alias-state-warn-primary, #b7791f); }
       .wqq-note-error { border-color: var(--dsw-alias-state-error-primary, #cf222e); background: var(--dsw-alias-bg-layer-1, #fff); color: var(--dsw-alias-state-error-primary, #cf222e); }
       .wqq-note-ok { border-color: var(--dsw-alias-state-success-primary, #1a7f37); background: var(--dsw-alias-bg-layer-1, #fff); color: var(--dsw-alias-state-success-primary, #1a7f37); }
-      @media (max-width: 860px) { .wqq-page { padding: 14px; } .wqq-layout { flex-direction: column; } .wqq-nav { width: 100%; flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; position: static; } .wqq-grid2 { grid-template-columns: 1fr; } }
+      @media (max-width: 860px) { .wqq-page { padding: 14px; } .wqq-layout { flex-direction: column; align-items: stretch; width: 100%; min-width: 0; } .wqq-nav { width: 100%; min-width: 0; max-width: 100%; flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 0 0 6px; position: static; background: none; border: none; box-shadow: none; border-radius: 0; } .wqq-nav-group { flex-direction: row; gap: 4px; padding-bottom: 0; } .wqq-nav-group-label { display: none; } .wqq-nav button { padding: 7px 11px; background: var(--dsw-alias-bg-layer-1, #fff); border: 1px solid var(--dsw-alias-border-l1, #e1e4e8); } .wqq-nav button.active { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #4d6bfe) 38%, transparent); } .wqq-nav button.active::after { display: none; } .wqq-grid2 { grid-template-columns: 1fr; } }
     `
 
     const COLORS = {
@@ -82,6 +91,35 @@ window.__ModuleLoader__.load({
       color, border: `1px solid color-mix(in srgb, ${color} 35%, transparent)`,
       background: `color-mix(in srgb, ${color} 12%, transparent)`,
     })
+
+    const NAV_GROUPS = [
+      ['运行', [['overview', '概览', 'overview']]],
+      ['接入', [['connection', 'QQ 连接', 'plug'], ['chats', '群聊与白名单', 'chats']]],
+      ['内容', [
+        ['media', '文件与表情', 'folder'],
+        ['voice', '语音与识别', 'mic'],
+        ['enhance', '世界增强', 'spark'],
+      ]],
+      ['系统', [['advanced', '高级', 'sliders'], ['diagnostics', '诊断与日志', 'pulse']]],
+    ]
+
+    const NAV_ICONS = {
+      overview: ['M2.6 3.4h4.1v4.1H2.6z', 'M9.3 3.4h4.1v4.1H9.3z', 'M2.6 9.8h4.1v2.8H2.6z', 'M9.3 9.8h4.1v2.8H9.3z'],
+      plug: ['M5.6 2.4v3', 'M10.4 2.4v3', 'M4 5.4h8v2.2a4 4 0 0 1-8 0z', 'M8 11.6v1.9'],
+      chats: ['M5.9 7.7a2.35 2.35 0 1 0 0-4.7 2.35 2.35 0 0 0 0 4.7z', 'M1.9 13.4c0-2.1 1.8-3.6 4-3.6s4 1.5 4 3.6', 'M10.7 3.2a2.2 2.2 0 0 1 0 4.3', 'M11.5 9.9c1.6.3 2.7 1.7 2.7 3.5'],
+      folder: ['M2.1 4.9a1.5 1.5 0 0 1 1.5-1.5h2.3l1.3 1.7h5.2a1.5 1.5 0 0 1 1.5 1.5v4.8a1.5 1.5 0 0 1-1.5 1.5H3.6a1.5 1.5 0 0 1-1.5-1.5z'],
+      mic: ['M8 2.4a1.9 1.9 0 0 1 1.9 1.9v3.3a1.9 1.9 0 1 1-3.8 0V4.3A1.9 1.9 0 0 1 8 2.4z', 'M4.5 7.4a3.5 3.5 0 0 0 7 0', 'M8 10.9v2.1'],
+      spark: ['M8 2.2l1.25 3.05L12.3 6.5l-3.05 1.25L8 10.8 6.75 7.75 3.7 6.5l3.05-1.25z', 'M12.5 10.2l.55 1.3 1.3.55-1.3.55-.55 1.3-.55-1.3-1.3-.55 1.3-.55z'],
+      sliders: ['M2.4 4.6h11.2', 'M2.4 8h11.2', 'M2.4 11.4h11.2', 'M5.6 3.1v3', 'M10.2 6.5v3', 'M6.6 9.9v3'],
+      pulse: ['M2 8h2.2l1.5-3.6L8.1 12l1.4-4h4.5'],
+    }
+
+    function NavIcon(name) {
+      return h('svg', {
+        className: 'wqq-nav-icon', viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor',
+        strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+      }, (NAV_ICONS[name] || []).map((path, index) => h('path', { key: index, d: path })))
+    }
 
     const LEVEL_OPTIONS = [
       [1, '一级 · 白名单用户'],
@@ -258,11 +296,9 @@ window.__ModuleLoader__.load({
     }
 
     function ChatPicker(props) {
-      const { label, hint, selected, options, onChange, addPlaceholder } = props
+      const { label, hint, selected, options, onChange } = props
       const selectedSet = new Set(selected.map(String))
-      const knownIds = new Set(options.map(option => String(option.id)))
       const [pick, setPick] = useState('')
-      const [custom, setCustom] = useState('')
       const available = options.filter(option => !selectedSet.has(String(option.id)))
       const currentPick = available.some(option => String(option.id) === pick) ? pick : (available[0] ? String(available[0].id) : '')
       const add = (raw) => {
@@ -282,21 +318,13 @@ window.__ModuleLoader__.load({
             )
           }),
         ) : null,
-        h('div', { className: 'wqq-add-row', style: { marginBottom: 6 } },
-          available.length ? h(React.Fragment, null,
-            h('select', { className: 'wqq-select', value: currentPick, onChange: event => setPick(event.target.value) },
-              available.map(option => h('option', { key: option.id, value: option.id }, chatLabel(option, option.id)))),
-            h('button', { type: 'button', className: 'wqq-btn wqq-btn-secondary wqq-btn-small', onClick: () => add(currentPick) }, '添加'),
-          ) : h('span', { className: 'wqq-hint' }, '没有更多已知条目，可手动输入'),
-        ),
-        h('div', { className: 'wqq-add-row' },
-          h('input', {
-            className: 'wqq-input', value: custom, placeholder: addPlaceholder || '输入 QQ 号/群号',
-            onChange: event => setCustom(event.target.value),
-            onKeyDown: event => { if (event.key === 'Enter') { event.preventDefault(); add(custom); setCustom('') } },
-          }),
-          h('button', { type: 'button', className: 'wqq-btn wqq-btn-secondary wqq-btn-small', onClick: () => { add(custom); setCustom('') } }, '手动添加'),
-        ),
+        available.length
+          ? h('div', { className: 'wqq-add-row', style: { marginBottom: 6 } },
+              h('select', { className: 'wqq-select', value: currentPick, onChange: event => setPick(event.target.value) },
+                available.map(option => h('option', { key: option.id, value: option.id }, chatLabel(option, option.id)))),
+              h('button', { type: 'button', className: 'wqq-btn wqq-btn-secondary wqq-btn-small', onClick: () => add(currentPick) }, '添加'),
+            )
+          : h('div', { className: 'wqq-hint', style: { marginBottom: 6 } }, '没有可选的已知会话：让对方先发一条消息，再到「诊断与日志」把被拦截的会话加入白名单。'),
         hint ? h('span', { className: 'wqq-hint' }, hint) : null,
       )
     }
@@ -574,16 +602,6 @@ window.__ModuleLoader__.load({
           ))
       }
 
-      const tabs = [
-        ['overview', '概览'],
-        ['connection', 'QQ 连接'],
-        ['chats', '群聊与白名单'],
-        ['media', '文件与表情'],
-        ['voice', '语音与识别'],
-        ['advanced', '高级'],
-        ['diagnostics', '诊断与日志'],
-      ]
-
       const worldOptions = meta.worlds.length ? meta.worlds : [{ id: draft.worldId, selected: true, running: false, qqEnabled: false }]
       if (!worldOptions.some(world => world.id === draft.worldId)) {
         worldOptions.unshift({ id: draft.worldId, selected: false, running: false, qqEnabled: false })
@@ -601,6 +619,7 @@ window.__ModuleLoader__.load({
         if (!groupOptions.some(option => String(option.id) === String(id))) groupOptions.push({ id })
       }
       const triggerGroups = [...new Set([...draft.qq.allowGroups.map(String), ...Object.keys(draft.qq.groupTriggers || {})])]
+      const accountOptions = [...new Set([status?.account, ...meta.accounts].filter(Boolean).map(String))]
       const providerOptions = speech.providers || []
       const languageOptions = ['', 'auto', 'zh', 'en', 'yue', 'ja', 'ko']
       if (draft.asr.language && !languageOptions.includes(draft.asr.language)) languageOptions.push(draft.asr.language)
@@ -692,8 +711,6 @@ window.__ModuleLoader__.load({
         return h(React.Fragment, null,
           h(Card, { title: 'OneBot 连接', desc: '默认读取世界的 qq-native.json；这里保存的值会覆盖它。' },
             h('datalist', { id: 'wqq-ws-urls' }, meta.onebotUrls.map(url => h('option', { key: url, value: url }))),
-            h('datalist', { id: 'wqq-accounts' }, meta.accounts.map(id => h('option', { key: id, value: id }))),
-            h('datalist', { id: 'wqq-private-ids' }, privateOptions.map(option => h('option', { key: option.id, value: option.id }))),
             h('div', { className: 'wqq-grid2' },
               renderField('WebSocket 地址', draft.qq.wsUrl, value => patchQq({ wsUrl: value }), { list: 'wqq-ws-urls', placeholder: 'ws://127.0.0.1:3001' }),
               renderField('访问令牌（Access Token）', draft.qq.accessToken, value => patchQq({ accessToken: value }), {
@@ -707,8 +724,14 @@ window.__ModuleLoader__.load({
               h('div', null),
             ),
             h('div', { className: 'wqq-grid2' },
-              renderField('机器人 QQ 号（selfId）', draft.qq.selfId, value => patchQq({ selfId: value }), { list: 'wqq-accounts', hint: '可留空，连接后从 OneBot 自动获取' }),
-              renderField('主人 QQ 号', draft.qq.ownerQQ, value => patchQq({ ownerQQ: value }), { list: 'wqq-private-ids', hint: '私聊主人默认绑定家会话' }),
+              renderSelect('机器人 QQ 号（selfId）', draft.qq.selfId, [
+                ['', '留空 · 连接后自动获取'],
+                ...accountOptions.map(id => [id, id]),
+              ], value => patchQq({ selfId: value }), '来自已连接账号和历史会话；留空则由 OneBot 自动获取'),
+              renderSelect('主人 QQ 号', draft.qq.ownerQQ, [
+                ['', '未设置'],
+                ...privateOptions.map(option => [String(option.id), chatLabel(option, option.id)]),
+              ], value => patchQq({ ownerQQ: value }), '来自已见过的私聊；主人先私聊机器人一次就会出现在这里'),
             ),
             h('div', { className: 'wqq-grid2' },
               renderField('SnowLuma 启动路径', draft.qq.clientPath, value => patchQq({ clientPath: value }), { hint: '可选，用于页面上的启动按钮' }),
@@ -733,18 +756,28 @@ window.__ModuleLoader__.load({
       }
 
       function renderChats() {
+        const leveled = new Set((manage?.authorities || []).map(row => String(row.userId)))
+        const authorityCandidates = privateOptions
+          .filter(option => !leveled.has(String(option.id)))
+          .map(option => [String(option.id), chatLabel(option, option.id)])
+        const authorityPick = authorityCandidates.some(([id]) => id === authorityDraft.userId)
+          ? authorityDraft.userId
+          : (authorityCandidates[0] ? authorityCandidates[0][0] : '')
+        const modeCandidates = (modeDraft.kind === 'group' ? groupOptions : privateOptions)
+          .map(option => [String(option.id), chatLabel(option, option.id)])
+        const modePick = modeCandidates.some(([id]) => id === modeDraft.id)
+          ? modeDraft.id
+          : (modeCandidates[0] ? modeCandidates[0][0] : '')
         return h(React.Fragment, null,
-          h(Card, { title: '白名单', desc: '只有列表里的私聊和群会进入世界会话；可以从已知聊天里选择，也可以手动输入。' },
+          h(Card, { title: '白名单', desc: '只有列表里的私聊和群会进入世界会话；从已知聊天里选择。' },
             h(ChatPicker, {
               label: '私聊白名单', hint: '从当前世界已见过的 QQ 私聊里选择',
               selected: draft.qq.allowPrivate, options: privateOptions,
-              addPlaceholder: '输入 QQ 号',
               onChange: values => patchQq({ allowPrivate: values }),
             }),
             h(ChatPicker, {
               label: '群白名单', hint: '从当前世界已见过的 QQ 群/已有配置里选择',
               selected: draft.qq.allowGroups, options: groupOptions,
-              addPlaceholder: '输入群号',
               onChange: values => patchQq({ allowGroups: values }),
             }),
           ),
@@ -752,13 +785,11 @@ window.__ModuleLoader__.load({
             h(ChatPicker, {
               label: '私聊黑名单', hint: '可以在 QQ 里直接说「把这个人加入黑名单」',
               selected: draft.qq.blockPrivate, options: privateOptions,
-              addPlaceholder: '输入 QQ 号',
               onChange: values => patchQq({ blockPrivate: values }),
             }),
             h(ChatPicker, {
               label: '群黑名单', hint: '加入黑名单时会同时从白名单移除',
               selected: draft.qq.blockGroups, options: groupOptions,
-              addPlaceholder: '输入群号',
               onChange: values => patchQq({ blockGroups: values }),
             }),
           ),
@@ -779,10 +810,12 @@ window.__ModuleLoader__.load({
                 ))
               : h('div', { className: 'wqq-hint', style: { marginBottom: 10 } }, manage ? '还没有单独设置过等级。' : '正在读取权限…'),
             h('div', { className: 'wqq-add-row', style: { marginTop: 10 } },
-              h('input', {
-                className: 'wqq-input', value: authorityDraft.userId, placeholder: 'QQ 号',
-                onChange: event => setAuthorityDraft({ ...authorityDraft, userId: event.target.value }),
-              }),
+              authorityCandidates.length
+                ? h('select', {
+                    className: 'wqq-select', value: authorityPick,
+                    onChange: event => setAuthorityDraft({ ...authorityDraft, userId: event.target.value }),
+                  }, authorityCandidates.map(([id, text]) => h('option', { key: id, value: id }, text)))
+                : h('span', { className: 'wqq-hint' }, '没有可设置等级的私聊：让对方先私聊机器人一次，再到「诊断与日志」把被拦截的会话加入白名单。'),
               h('select', {
                 className: 'wqq-select', style: { width: 190, flex: '0 0 auto' },
                 value: String(authorityDraft.level),
@@ -790,8 +823,8 @@ window.__ModuleLoader__.load({
               }, LEVEL_OPTIONS.map(([value, text]) => h('option', { key: value, value: String(value) }, text))),
               h('button', {
                 type: 'button', className: 'wqq-btn wqq-btn-primary wqq-btn-small',
-                disabled: actionBusy === 'setLevel' || !/^\d{4,20}$/.test(authorityDraft.userId.trim()),
-                onClick: () => void manageAction('setLevel', { userId: authorityDraft.userId.trim(), level: authorityDraft.level }, '已更新权限等级'),
+                disabled: actionBusy === 'setLevel' || !authorityPick,
+                onClick: () => void manageAction('setLevel', { userId: authorityPick, level: authorityDraft.level }, '已更新权限等级'),
               }, '设置'),
             ),
             actionMessage ? h('div', { className: 'wqq-note wqq-note-ok', style: { marginTop: 10 }, role: 'status' }, actionMessage) : null,
@@ -821,12 +854,15 @@ window.__ModuleLoader__.load({
             h('div', { className: 'wqq-add-row', style: { marginTop: 10, flexWrap: 'wrap' } },
               h('select', {
                 className: 'wqq-select', style: { width: 110, flex: '0 0 auto' },
-                value: modeDraft.kind, onChange: event => setModeDraft({ ...modeDraft, kind: event.target.value }),
+                value: modeDraft.kind,
+                onChange: event => setModeDraft({ ...modeDraft, kind: event.target.value, id: '' }),
               }, h('option', { value: 'group' }, '群聊'), h('option', { value: 'private' }, '私聊')),
-              h('input', {
-                className: 'wqq-input', value: modeDraft.id, placeholder: '群号或 QQ 号',
-                onChange: event => setModeDraft({ ...modeDraft, id: event.target.value }),
-              }),
+              modeCandidates.length
+                ? h('select', {
+                    className: 'wqq-select', value: modePick,
+                    onChange: event => setModeDraft({ ...modeDraft, id: event.target.value }),
+                  }, modeCandidates.map(([id, text]) => h('option', { key: id, value: id }, text)))
+                : h('span', { className: 'wqq-hint' }, `还没有已知${modeDraft.kind === 'group' ? '群聊' : '私聊'}。`),
               h('select', {
                 className: 'wqq-select', style: { width: 140, flex: '0 0 auto' },
                 value: modeDraft.mode, onChange: event => setModeDraft({ ...modeDraft, mode: event.target.value }),
@@ -838,9 +874,9 @@ window.__ModuleLoader__.load({
               }),
               h('button', {
                 type: 'button', className: 'wqq-btn wqq-btn-primary wqq-btn-small',
-                disabled: actionBusy === 'setMode' || !/^\d{4,20}$/.test(modeDraft.id.trim()),
+                disabled: actionBusy === 'setMode' || !modePick,
                 onClick: () => void manageAction('setMode', {
-                  kind: modeDraft.kind, id: modeDraft.id.trim(), mode: modeDraft.mode, minutes: Number(modeDraft.minutes) || 0,
+                  kind: modeDraft.kind, id: modePick, mode: modeDraft.mode, minutes: Number(modeDraft.minutes) || 0,
                 }, '已更新会话接话模式'),
               }, '应用'),
             ),
@@ -1122,53 +1158,6 @@ window.__ModuleLoader__.load({
               renderField('FFmpeg 路径', draft.qq.ffmpegPath, value => patchQq({ ffmpegPath: value }), { hint: '留空则用 PATH 里的 ffmpeg；也可以设环境变量 DSH_FFMPEG_PATH' }),
             ),
           ),
-          h(Card, { title: '世界增强：生图 / 点歌 / 梗库 / B 站', desc: '这些能力直接内置在世界 QQ 通道里，不再安装独立插件。默认关闭，打开后才消耗外部额度或访问网络。' },
-            h('div', { className: 'wqq-grid2' },
-              h(ToggleRow, {
-                label: '生图', value: draft.qq.imagegenEnabled,
-                hint: '调用 OpenAI 兼容的 /images/generations，密钥存在凭据 dsh-world-qq/imagegen-api-key',
-                onChange: value => patchQq({ imagegenEnabled: value }),
-              }),
-              h(ToggleRow, {
-                label: '点歌', value: draft.qq.songEnabled,
-                hint: '曲库就是房间里的点歌目录，主人可用 /sing 点歌',
-                onChange: value => patchQq({ songEnabled: value }),
-              }),
-              h(ToggleRow, {
-                label: '梗知识库', value: draft.qq.memeEnabled,
-                hint: '本地 JSONL，可手工编辑；打开后模型可以用 lookup_meme / record_meme',
-                onChange: value => patchQq({ memeEnabled: value }),
-              }),
-              h(ToggleRow, {
-                label: 'B 站视频解析', value: draft.qq.bilibiliEnabled,
-                hint: '收到 BV 号或分享链接时补充标题、UP 主和封面',
-                onChange: value => patchQq({ bilibiliEnabled: value }),
-              }),
-            ),
-            h('div', { className: 'wqq-grid2' },
-              renderField('生图接口地址', draft.qq.imagegenBaseUrl, value => patchQq({ imagegenBaseUrl: value }), { hint: '例如 https://api.openai.com/v1；会补上 /images/generations' }),
-              renderField('生图模型', draft.qq.imagegenModel, value => patchQq({ imagegenModel: value }), { hint: '例如 gpt-image-1；留空用服务默认' }),
-              renderField('生图尺寸', draft.qq.imagegenSize, value => patchQq({ imagegenSize: value }), { hint: '默认 1024x1024' }),
-              renderField('画图最低权限', draft.qq.imagegenMinLevel, value => patchQq({ imagegenMinLevel: value }), { type: 'number', hint: '1 到 5，默认 2' }),
-              renderField('生图保存目录', draft.qq.imagegenDir, value => patchQq({ imagegenDir: value }), { hint: '相对角色房间，例如 qq生图' }),
-              renderField('点歌曲库目录', draft.qq.songDir, value => patchQq({ songDir: value }), { hint: '把 mp3/wav/flac 放这里，例如 qq点歌' }),
-              renderField('RVC 翻唱接口', draft.qq.rvcEndpoint, value => patchQq({ rvcEndpoint: value }), { hint: '可选；POST {audio, model} 返回音频，详见 README' }),
-              renderField('梗库同步地址', draft.qq.memeSyncUrl, value => patchQq({ memeSyncUrl: value }), { hint: '可选；远程 JSON 数组，按名称合并' }),
-            ),
-            h('div', { className: 'wqq-grid2' },
-              h(ToggleRow, {
-                label: '收到 B 站链接时自动补充信息', value: draft.qq.bilibiliAutoPreview,
-                hint: '关闭后只能用 bilibili_video 工具手动解析',
-                onChange: value => patchQq({ bilibiliAutoPreview: value }),
-              }),
-              h(ToggleRow, {
-                label: '保存 B 站封面', value: draft.qq.bilibiliSaveCover,
-                hint: '封面存进房间，方便之后引用',
-                onChange: value => patchQq({ bilibiliSaveCover: value }),
-              }),
-              renderField('B 站文件目录', draft.qq.bilibiliDir, value => patchQq({ bilibiliDir: value }), { hint: '相对角色房间，例如 qqB站' }),
-            ),
-          ),
           h(Card, { title: '可用回复标记', desc: null },
             h('div', { className: 'wqq-hint', style: { lineHeight: 1.8 } },
               '图片：[[img:房间内路径]]',
@@ -1185,6 +1174,64 @@ window.__ModuleLoader__.load({
               h('br'),
               '文本转语音：[[tts:要念的文字]]',
             ),
+          ),
+        )
+      }
+
+      function renderEnhance() {
+        return h(React.Fragment, null,
+          h(Card, { title: '生图', desc: '走 OpenAI 兼容的 /images/generations，密钥存凭据 dsh-world-qq/imagegen-api-key。' },
+            h(ToggleRow, {
+              label: '启用生图', value: draft.qq.imagegenEnabled,
+              hint: '打开后模型可以调用 imagegen 工具画图',
+              onChange: value => patchQq({ imagegenEnabled: value }),
+            }),
+            h('div', { className: 'wqq-grid2' },
+              renderField('接口地址', draft.qq.imagegenBaseUrl, value => patchQq({ imagegenBaseUrl: value }), { hint: '例如 https://api.openai.com/v1；会补上 /images/generations' }),
+              renderField('模型', draft.qq.imagegenModel, value => patchQq({ imagegenModel: value }), { hint: '例如 gpt-image-1；留空用服务默认' }),
+              renderField('尺寸', draft.qq.imagegenSize, value => patchQq({ imagegenSize: value }), { hint: '默认 1024x1024' }),
+              renderField('最低权限', draft.qq.imagegenMinLevel, value => patchQq({ imagegenMinLevel: value }), { type: 'number', hint: '1 到 5，默认 2' }),
+              renderField('保存目录', draft.qq.imagegenDir, value => patchQq({ imagegenDir: value }), { hint: '相对角色房间，例如 qq生图' }),
+            ),
+          ),
+          h(Card, { title: '点歌', desc: '曲库就是房间里的点歌目录，主人可以用 /sing 点歌。' },
+            h(ToggleRow, {
+              label: '启用点歌', value: draft.qq.songEnabled,
+              hint: '曲库放 mp3/wav/flac，点歌时从目录里选',
+              onChange: value => patchQq({ songEnabled: value }),
+            }),
+            h('div', { className: 'wqq-grid2' },
+              renderField('曲库目录', draft.qq.songDir, value => patchQq({ songDir: value }), { hint: '相对角色房间，例如 qq点歌' }),
+              renderField('RVC 翻唱接口', draft.qq.rvcEndpoint, value => patchQq({ rvcEndpoint: value }), { hint: '可选；POST {audio, model} 返回音频，详见 README' }),
+            ),
+          ),
+          h(Card, { title: '梗知识库', desc: '本地 JSONL，可手工编辑；打开后模型可以用 lookup_meme / record_meme。' },
+            h(ToggleRow, {
+              label: '启用梗库', value: draft.qq.memeEnabled,
+              hint: '自动从聊天里收集和复用梗',
+              onChange: value => patchQq({ memeEnabled: value }),
+            }),
+            renderField('同步地址', draft.qq.memeSyncUrl, value => patchQq({ memeSyncUrl: value }), { hint: '可选；远程 JSON 数组，按名称合并' }),
+          ),
+          h(Card, { title: 'B 站视频解析', desc: '收到 BV 号或分享链接时补充标题、UP 主和封面。' },
+            h('div', { className: 'wqq-grid2' },
+              h(ToggleRow, {
+                label: '启用 B 站解析', value: draft.qq.bilibiliEnabled,
+                hint: '识别 BV 号和短链，拉取视频信息',
+                onChange: value => patchQq({ bilibiliEnabled: value }),
+              }),
+              h(ToggleRow, {
+                label: '链接自动补充信息', value: draft.qq.bilibiliAutoPreview,
+                hint: '关闭后只能用 bilibili_video 工具手动解析',
+                onChange: value => patchQq({ bilibiliAutoPreview: value }),
+              }),
+              h(ToggleRow, {
+                label: '保存封面', value: draft.qq.bilibiliSaveCover,
+                hint: '封面存进房间，方便之后引用',
+                onChange: value => patchQq({ bilibiliSaveCover: value }),
+              }),
+            ),
+            renderField('文件目录', draft.qq.bilibiliDir, value => patchQq({ bilibiliDir: value }), { hint: '相对角色房间，例如 qqB站' }),
           ),
         )
       }
@@ -1329,6 +1376,7 @@ window.__ModuleLoader__.load({
       else if (tab === 'chats') content = renderChats()
       else if (tab === 'media') content = renderMedia()
       else if (tab === 'voice') content = renderVoice()
+      else if (tab === 'enhance') content = renderEnhance()
       else if (tab === 'advanced') content = renderAdvanced()
       else if (tab === 'diagnostics') content = renderDiagnostics()
       else content = renderOverview()
@@ -1350,10 +1398,14 @@ window.__ModuleLoader__.load({
           notice ? h('div', { className: 'wqq-note wqq-note-ok', style: { marginBottom: 12 }, role: 'status' }, notice) : null,
           h('div', { className: 'wqq-layout' },
             h('nav', { className: 'wqq-nav', 'aria-label': '世界 QQ 配置导航' },
-              tabs.map(([key, label]) => h('button', {
-                key, type: 'button', className: tab === key ? 'active' : '',
-                onClick: () => setTab(key),
-              }, h('span', { className: 'wqq-nav-dot' }), label)),
+              NAV_GROUPS.map(([group, items]) => h('div', { key: group, className: 'wqq-nav-group' },
+                h('div', { className: 'wqq-nav-group-label' }, group),
+                items.map(([key, label, icon]) => h('button', {
+                  key, type: 'button', className: tab === key ? 'active' : '',
+                  'aria-current': tab === key ? 'page' : undefined,
+                  onClick: () => setTab(key),
+                }, NavIcon(icon), h('span', { className: 'wqq-nav-text' }, label))),
+              )),
             ),
             h('main', { className: 'wqq-content' },
               content,
