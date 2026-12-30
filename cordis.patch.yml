@@ -1,0 +1,37 @@
+# World-first QQ channel. Disabled by default; switching from the native
+# dsh-world QQ channel to this one is an explicit step:
+#   1) turn off dsh-world's QQ channel (world console or world.json)
+#   2) set enabled: true below (and keep the world's qq-native.json or copy
+#      its settings into config.qq)
+# The plugin refuses to connect while world.json still says qqEnabled: true,
+# unless forceStart is set, so the two QQ channels cannot accidentally fight.
+- insert:
+    - id: dsh-world-qq
+      name: dsh-world-qq
+      config:
+        enabled: false
+        forceStart: false
+        worldId: feiyu
+        agentPreset: standard
+        # Optional overrides. Omit to read wsUrl/accessToken/allowlist/triggers
+        # from <DSH_HOME>/worlds/<worldId>/qq-native.json.
+        # qq:
+        #   wsUrl: ws://127.0.0.1:3001
+        #   accessToken: ''
+        #   allowPrivate: []
+        #   allowGroups: []
+        #   ownerQQ: ''
+        #   groupTrigger: mention
+        #   groupTriggers: {}
+        #   groupKeywords: []
+        #   autoReply: true
+        #   contextMessages: 6
+        #   bindHomeSession: owner
+        # Local speechToText (e.g. SenseVoice) is used automatically when the
+        # host has that service. The optional HTTP endpoint below is a fallback:
+        # OpenAI-compatible /audio/transcriptions.
+        # asr:
+        #   endpoint: ''
+        #   apiKey: ''
+        #   model: ''
+        #   language: ''
