@@ -130,7 +130,7 @@ POST { "audio": "<原曲 base64>", "filename": "晴天.mp3", "model": "音色名
 
 请先确认以下条件：
 
-1. **DSH**：`0.4.0-rc.1` 或兼容版本（见 `package.json` 的 `engines.dsh`）
+1. **DSH**：`^0.4.0-rc.1 || ^0.4.1-alpha.1`（与 `package.json` 的 `engines.dsh` 一致，覆盖 `0.4.0-rc.1`、`0.4.1-alpha.1` 及 0.4.x 后续版本）
 2. **dsh-world**：已安装并创建过至少一个世界，且 `<DSH_HOME>/worlds/<worldId>/archive.sqlite` 已存在
 3. **pnpm**：`dsh plugin` 会把包管理命令转发给 pnpm
 4. **OneBot v11 实现**：如 SnowLuma、NapCat 等，已登录机器人 QQ 并提供 WebSocket 地址（SnowLuma 见「SnowLuma 接入说明」，NapCat 兼容性见「NapCat 接入说明」）
