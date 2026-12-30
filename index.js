@@ -7,7 +7,7 @@
  * sends the resulting replies back to QQ.
  */
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { dirname, extname, join } from 'node:path'
 import { homedir } from 'node:os'
@@ -27,7 +27,7 @@ import {
   usesHomeSession,
 } from './lib/parse.js'
 import { canonicalRoom, createChannelSessionStore, createChannelSessions, createWorldHost, readJson, resolveWorldPaths } from './lib/world.js'
-import { shownImage, storeIncomingImages } from './lib/media.js'
+import { shownImage, storeIncomingImages, storeLocalImages } from './lib/media.js'
 import { downloadQqImage } from './lib/media.js'
 import {
   DEFAULT_FILES_DIR, DEFAULT_STICKERS_DIR, DEFAULT_VIDEOS_DIR,
@@ -45,6 +45,19 @@ import { createPresence } from './lib/presence.js'
 import { createQzoneWatch } from './lib/qzone-watch.js'
 import { HOT_QQ_FIELDS, pickHotQq } from './lib/hot.js'
 import { createVoiceSynthesizer } from './lib/tts.js'
+import { createPermissions } from './lib/permissions.js'
+import { createChatModes, createChattyGate } from './lib/chat-mode.js'
+import { createChatLog } from './lib/chatlog.js'
+import { createStickerLibrary } from './lib/stickers.js'
+import { createVoiceHistory } from './lib/voice-history.js'
+import { createPreprocessor, imageSize } from './lib/preprocess.js'
+import { createCommands } from './lib/commands.js'
+import { writeJsonFile } from './lib/jsonfile.js'
+import { createImageGenerator } from './lib/imagegen.js'
+import { createSongLibrary } from './lib/song.js'
+import { createMemeWiki } from './lib/meme.js'
+import { createBilibiliClient } from './lib/bilibili.js'
+import { createEnhanceTools } from './lib/enhance-tools.js'
 
 export const name = 'dsh-world-qq'
 export const inject = ['agents', 'sessions', 'sessionController', 'workspaceRegistry']
@@ -89,8 +102,10 @@ export function apply(ctx, config = {}) {
   const presence = createPresence()
   const recentBlocked = []
   const activeReplyTargets = new Map()
+  // 每个 agent 当前正在处理哪条 QQ 消息、说话人是几级权限；工具按这一份判断。
+  const activeReplyAuthorities = new Map()
   const groupFileCache = new Map()
-  const stats = { sent: 0, failed: 0, blocked: 0, lastEventAt: null, lastBlockedAt: null, lastError: null }
+  const stats = { sent: 0, failed: 0, blocked: 0, dropped: 0, lastEventAt: null, lastBlockedAt: null, lastDroppedAt: null, lastError: null }
   let launchedPid = 0
   let lastLaunchAt = 0
   let worldId = typeof config.worldId === 'string' ? config.worldId.trim() : ''
@@ -119,7 +134,8 @@ export function apply(ctx, config = {}) {
       if (index >= 0) recentBlocked.splice(index, 1)
     },
   }
-  registerWorldQqApi(ctx, { state, config, dshHome, worldId })
+  const apiServices = {}
+  registerWorldQqApi(ctx, { state, config, dshHome, worldId, services: apiServices })
   if (config.enabled !== true) {
     logger?.info?.('dsh-world-qq: disabled in config')
     return
@@ -144,7 +160,83 @@ export function apply(ctx, config = {}) {
 
   const rawQq = loadQqConfig(config, paths.worldDir)
   const qq = normalizeTriggerConfig(rawQq)
-  const synthesizeVoice = createVoiceSynthesizer(ctx)
+
+  const worldStateFile = name => join(paths.worldDir, name)
+  const hotSettingsFile = worldStateFile('qq-world-settings.json')
+  const permissions = createPermissions({
+    file: worldStateFile('qq-world-permissions.json'),
+    ownerQQ: qq.ownerQQ,
+    logger,
+  })
+  const chatModes = createChatModes({ file: worldStateFile('qq-world-chatmodes.json'), logger })
+  /** 关闭分级权限时，除主人外一律按 1 级处理；打开后按权限文件生效。 */
+  const authorityGuard = {
+    levelOf: userId => (qq.authorityEnabled === false
+      ? (String(userId) === String(qq.ownerQQ) ? 5 : 1)
+      : permissions.levelOf(userId)),
+    list: () => permissions.list(),
+    set: (userId, level, options) => permissions.set(userId, level, options),
+    remove: userId => permissions.remove(userId),
+    owner: () => permissions.owner(),
+    get: userId => permissions.get(userId),
+  }
+  const chatLog = createChatLog({
+    file: worldStateFile('qq-world-chatlog.jsonl'),
+    maxBytes: () => Math.max(1, Number(qq.chatlogMaxMb) || 8) * 1024 * 1024,
+    logger,
+  })
+  const stickerLibrary = createStickerLibrary({
+    dir: safeRoomSubdir(paths.roomDir, qq.stickerLibraryDir, DEFAULT_STICKERS_DIR),
+    file: worldStateFile('qq-world-stickers.json'),
+    maxItems: () => Math.max(50, Number(qq.stickerMaxPerAccount) || 500),
+    logger,
+  })
+  const voiceHistory = createVoiceHistory({ file: worldStateFile('qq-voice-history.jsonl'), logger })
+  const imagegen = createImageGenerator({ qq, roomDir: paths.roomDir, ctx, logger })
+  const songLibrary = createSongLibrary({ qq, roomDir: paths.roomDir, ctx, logger })
+  const memeWiki = createMemeWiki({ file: worldStateFile('qq-memes.jsonl'), qq, logger })
+  const bilibili = createBilibiliClient({ qq, roomDir: paths.roomDir, ctx, logger })
+  Object.assign(apiServices, {
+    permissions,
+    chatModes,
+    chatLog,
+    stickerLibrary,
+    voiceHistory,
+    imagegen,
+    songLibrary,
+    memeWiki,
+    bilibili,
+    account: () => String(client?.selfId || state.account || 'default'),
+  })
+  const preprocessor = createPreprocessor({
+    roomDir: paths.roomDir,
+    outDirName: () => qq.preprocessDir,
+    ffmpegPath: () => qq.ffmpegPath,
+    logger,
+  })
+  const chattyGate = createChattyGate({
+    chance: () => qq.chattyChance,
+    cooldownMs: () => Math.max(1, Number(qq.chattyCooldownMinutes) || 10) * 60_000,
+  })
+
+  /** 把热更新字段合并写进 qq-world-settings.json，重启后仍然生效。 */
+  function saveHot(patch) {
+    try {
+      const current = pickHotQq(readJson(hotSettingsFile) ?? {})
+      writeJsonFile(hotSettingsFile, { ...current, ...pickHotQq(patch) })
+    } catch (error) {
+      logger.warn(`dsh-world-qq: 保存热配置失败：${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+
+  const synthesizeVoice = createVoiceSynthesizer(ctx, {
+    provider: () => qq.ttsProvider,
+    voice: () => qq.ttsVoice,
+    instruction: () => qq.ttsInstruction,
+    rate: () => qq.ttsRate,
+    format: () => qq.ttsFormat,
+    onHistory: entry => voiceHistory.record(entry),
+  })
   function voiceSynthesisAvailable() {
     try {
       const speech = ctx.get('speechSynthesis')
@@ -231,12 +323,57 @@ export function apply(ctx, config = {}) {
   const groupNames = new Map()
   const queues = new Map()
   const seenInbound = new Set()
+  // OneBot 偶尔会把同一条消息投递两次；除了本进程内的集合，也落盘一份，
+  // 这样重启后短时间内的重复投递同样会被挡住。
+  const seenFile = join(paths.worldDir, 'qq-world-seen.json')
+  const seenIds = new Map()
+  let seenTimer
+  try {
+    const saved = JSON.parse(readFileSync(seenFile, 'utf8'))
+    for (const [key, at] of Object.entries(saved?.ids ?? {})) {
+      const stamp = Number(at)
+      if (Number.isFinite(stamp)) seenIds.set(key, stamp)
+    }
+  } catch {}
+  const dedupeTtlMs = () => Math.max(1, Number(qq.dedupeTtlHours) || 6) * 3600_000
+  function pruneSeen(now) {
+    const ttl = dedupeTtlMs()
+    for (const [key, at] of seenIds) {
+      if (at < now - ttl) seenIds.delete(key)
+    }
+  }
+  function flushSeen() {
+    if (seenTimer) {
+      clearTimeout(seenTimer)
+      seenTimer = undefined
+    }
+    pruneSeen(Date.now())
+    try {
+      const temporary = `${seenFile}.${process.pid}.tmp`
+      writeFileSync(temporary, JSON.stringify({ version: 1, ids: Object.fromEntries(seenIds) }))
+      renameSync(temporary, seenFile)
+    } catch (error) {
+      logger.warn(`dsh-world-qq: 保存消息去重记录失败：${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  function scheduleSeenSave() {
+    if (seenTimer) return
+    seenTimer = setTimeout(flushSeen, 5000)
+    seenTimer.unref?.()
+  }
+  let commands
   let stopped = false
 
   function rememberInbound(key) {
     if (seenInbound.has(key)) return false
+    const now = Date.now()
+    const previous = seenIds.get(key)
+    if (previous && previous > now - dedupeTtlMs()) return false
     seenInbound.add(key)
     if (seenInbound.size > 500) seenInbound.delete(seenInbound.values().next().value)
+    seenIds.set(key, now)
+    if (seenIds.size > 2000) pruneSeen(now)
+    scheduleSeenSave()
     return true
   }
 
@@ -425,43 +562,20 @@ export function apply(ctx, config = {}) {
     }
   }
 
-  async function handleOwnerCommand(identity, text, info) {
-    if (identity.conversationType !== 'private' || !qq.ownerQQ) return false
-    if (identity.speakerId !== `qq:${qq.ownerQQ}`) return false
-    if (info.images.length || info.records.length) return false
-    const command = text.trim()
-    if (!command.startsWith('/')) return false
-    const name = command.split(/\s+/)[0].toLowerCase()
-    let reply = ''
-    if (name === '/ping') {
-      reply = 'pong'
-    } else if (name === '/help') {
-      reply = '可用命令：/ping、/status、/help'
-    } else if (name === '/status') {
-      const worldState = readJson(paths.worldFile) ?? {}
-      const speech = (() => { try { return ctx.get('speechToText') } catch { return undefined } })()
-      let providerText = '不可用'
-      try {
-        if (speech?.snapshot) {
-          const snapshot = speech.snapshot()
-          providerText = (snapshot?.providers ?? []).map(provider => `${provider.id}${provider.preparation?.phase ? `(${provider.preparation.phase})` : ''}`).join('、') || '已就绪'
-        }
-      } catch {}
-      reply = [
-        `世界 QQ 状态：${state.phase}`,
-        `账号：${state.account || '未知'}（${state.connected ? '已连接' : '未连接'}）`,
-        `待发队列：${outbox?.pending?.() ?? 0}`,
-        `世界：${worldId}`,
-        `世界原生 QQ：${worldState.qqEnabled === true ? '开启' : '关闭'}`,
-        `本地语音识别：${providerText}`,
-      ].join('\n')
-    } else {
-      return false
+  /** 展开一条已知 message_id 的合并转发，供 read_forward 工具使用。 */
+  async function readForwardText(messageId, limit = 30) {
+    const nodes = await fetchForwardNodes([String(messageId)])
+    const lines = []
+    for (const node of nodes.slice(0, limit)) {
+      const sender = node?.sender && typeof node.sender === 'object' ? node.sender : {}
+      const name = String(sender.card || sender.nickname || sender.name || node?.user_id || '未知')
+      const segments = messageSegments(node?.message ?? node?.content, node?.raw_message)
+      lines.push(`${lines.length + 1}. ${name}：${renderSegments(segments, []) || '（没有文字）'}`)
     }
-    const result = await sender.send('private', identity.conversationId, reply)
-    for (const id of result.ids) rememberSent(id)
-    presence.markRead('private', identity.conversationId)
-    return true
+    return {
+      lines,
+      text: lines.length ? `[合并转发 ${nodes.length} 条]\n${lines.join('\n')}` : '',
+    }
   }
 
   function recordBlocked(identity) {
@@ -506,6 +620,7 @@ export function apply(ctx, config = {}) {
 
   async function downloadIncomingMedia(event, identity, info) {
     const notes = []
+    const localImages = []
     const maxBytes = Math.max(1, Math.min(100, Number(qq.mediaMaxMb) || 25)) * 1024 * 1024
     const groupId = identity.conversationType === 'group' ? identity.conversationId : undefined
     const userId = groupId ? undefined : String(event.user_id ?? identity.speakerId.replace(/^qq:/, ''))
@@ -547,6 +662,18 @@ export function apply(ctx, config = {}) {
           })
           const saved = saveRoomFile(paths.roomDir, qq.videosDir || DEFAULT_VIDEOS_DIR, name, bytes)
           notes.push(`[视频] 已保存到 ${saved}（可用 [[video:${saved}]] 发送）`)
+          if (qq.preprocessVideo) {
+            try {
+              const storyboard = await preprocessor.videoStoryboard(saved)
+              if (storyboard) {
+                localImages.push(storyboard)
+                notes.push('[视频分镜] 前 20 秒的画面已拼成 3×3 分镜图，见下面的图片。')
+              }
+            } catch (error) {
+              const message = error instanceof Error ? error.message : String(error)
+              logger.warn(`dsh-world-qq: 生成视频分镜失败：${message}`)
+            }
+          }
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error)
           logger.warn(`dsh-world-qq: 视频下载失败：${name}：${message}`)
@@ -555,15 +682,31 @@ export function apply(ctx, config = {}) {
       }
     }
 
-    if (qq.downloadStickers) {
+    if (qq.downloadStickers || qq.collectStickers) {
+      const account = String(client?.selfId || state.account || 'default')
       for (const image of info.images ?? []) {
         if (!image.isSticker) continue
         try {
           const { data, mediaType } = await downloadQqImage(client, image)
-          const baseName = image.summary || image.emojiId || `sticker-${Date.now()}`
-          const name = `${baseName}${mediaExtension(mediaType)}`
-          const saved = saveRoomFile(paths.roomDir, qq.stickersDir || DEFAULT_STICKERS_DIR, name, data)
-          notes.push(`[收藏表情] 已保存到 ${saved}（可用 [[sticker:${saved}]] 重新发送）`)
+          if (qq.collectStickers) {
+            const { item } = stickerLibrary.collect({
+              account,
+              data,
+              mediaType,
+              name: image.summary || image.emojiId || '',
+              emojiId: image.emojiId,
+              summary: image.summary,
+              from: identity.speakerId,
+            })
+            const label = item.label || item.summary || item.id
+            notes.push(`[收藏表情] 已收进表情库「${label}」（回复里写 [[sticker:${label}]] 就能再发出去）`)
+          }
+          if (qq.downloadStickers) {
+            const baseName = image.summary || image.emojiId || `sticker-${Date.now()}`
+            const name = `${baseName}${mediaExtension(mediaType)}`
+            const saved = saveRoomFile(paths.roomDir, qq.stickersDir || DEFAULT_STICKERS_DIR, name, data)
+            if (!qq.collectStickers) notes.push(`[收藏表情] 已保存到 ${saved}（可用 [[sticker:${saved}]] 重新发送）`)
+          }
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error)
           logger.warn(`dsh-world-qq: 表情保存失败：${message}`)
@@ -571,7 +714,7 @@ export function apply(ctx, config = {}) {
         }
       }
     }
-    return notes
+    return { notes, localImages }
   }
 
   async function handleGroupUpload(event) {
@@ -803,8 +946,27 @@ export function apply(ctx, config = {}) {
         unreadCount: (kind, id) => presence.unreadCount(kind, id),
         markRead: (kind, id) => presence.markRead(kind, id),
         activeReplyTarget: () => activeReplyTargets.get(agent.id),
+        authority: () => activeReplyAuthorities.get(agent.id) ?? authorityGuard.levelOf(qq.ownerQQ || ''),
+        permissions: authorityGuard,
+        chatModes,
+        chatLog,
+        stickerLibrary,
+        saveHot,
+        account: () => String(client?.selfId || state.account || 'default'),
+        readForward: readForwardText,
+        groupName: resolveGroupName,
       })
-      const disposers = agentTools.map(tool => {
+      const enhanceTools = createEnhanceTools({
+        qq,
+        sender,
+        imagegen,
+        songLibrary,
+        memeWiki,
+        bilibili,
+        authority: () => activeReplyAuthorities.get(agent.id) ?? authorityGuard.levelOf(qq.ownerQQ || ''),
+        activeReplyTarget: () => activeReplyTargets.get(agent.id),
+      })
+      const disposers = [...agentTools, ...enhanceTools].map(tool => {
         const removeTool = agent.ctx.tools.register(tool)
         const removeEffect = agent.ctx.effect(() => removeTool, `dsh-world-qq: ${tool.name}`)
         return () => {
@@ -953,6 +1115,7 @@ export function apply(ctx, config = {}) {
       try {
         await agent.whenIdle()
         activeReplyTargets.set(agent.id, targetKey)
+        activeReplyAuthorities.set(agent.id, authorityGuard.levelOf(String(last.identity.speakerId).replace(/^qq:/, '')))
         const reply = await askTurn(ctx, agent, words, { context: recallMessage, timeoutMs })
         const clean = typeof reply === 'string' ? reply.trim() : ''
         if (!clean) return
@@ -963,6 +1126,19 @@ export function apply(ctx, config = {}) {
           { quoteId: baseEntry.id },
         )
         for (const id of result.ids) rememberSent(id)
+        if (qq.chatlogEnabled) {
+          chatLog.append({
+            at: Date.now(),
+            kind: last.identity.conversationType,
+            id: last.identity.conversationId,
+            role: 'assistant',
+            speakerId: `qq:${last.identity.accountId}`,
+            speakerName: '她自己',
+            text: clean,
+            messageId: String(result.ids?.[0] ?? ''),
+            account: last.identity.accountId,
+          })
+        }
         pushContext(key, {
           id: `assistant-${Date.now()}`,
           occurredAt: Date.now(),
@@ -976,6 +1152,7 @@ export function apply(ctx, config = {}) {
         logger.warn(`dsh-world-qq: 处理 QQ 消息失败：${error instanceof Error ? error.message : String(error)}`)
       } finally {
         if (activeReplyTargets.get(agent.id) === targetKey) activeReplyTargets.delete(agent.id)
+        activeReplyAuthorities.delete(agent.id)
       }
     }
     const previousTask = queues.get(agent.id) ?? Promise.resolve()
@@ -984,6 +1161,44 @@ export function apply(ctx, config = {}) {
       if (queues.get(agent.id) === tail) queues.delete(agent.id)
     })
     queues.set(agent.id, tail)
+  }
+
+  /** 把 GIF / 长截图转成模型能读的静态图，返回要追加到消息里的附件。 */
+  async function buildPreviewImages({ data, mediaType, image, attachmentStore }) {
+    if (!data?.length || image?.isSticker) return []
+    const measured = imageSize(data)
+    const wantGif = qq.preprocessGif && mediaType === 'image/gif'
+    const wantSplit = qq.preprocessLongImage && Boolean(measured?.width)
+      && measured.height / measured.width >= 3
+    if (!wantGif && !wantSplit) return []
+    const extension = mediaType === 'image/gif'
+      ? '.gif'
+      : mediaType === 'image/jpeg' ? '.jpg' : mediaType === 'image/webp' ? '.webp' : '.png'
+    const tempFile = join(preprocessor.outDir(), `src-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${extension}`)
+    const extra = []
+    try {
+      writeFileSync(tempFile, data)
+      if (wantGif) {
+        const grid = await preprocessor.gifGrid(tempFile)
+        if (grid) {
+          const [ref] = await attachmentStore.saveImages([{ data: readFileSync(grid), mediaType: 'image/png' }])
+          if (ref) extra.push({ ref, caption: '上面那张 GIF 的 3×3 关键帧网格，按从左到右、从上到下看。' })
+        }
+      }
+      if (wantSplit) {
+        const parts = await preprocessor.splitLongImage(tempFile, { size: measured })
+        for (const [index, part] of (parts ?? []).entries()) {
+          const [ref] = await attachmentStore.saveImages([{ data: readFileSync(part), mediaType: 'image/png' }])
+          if (ref) extra.push({ ref, caption: `长截图从上往下的第 ${index + 1}/${parts.length} 段（相邻段有少量重叠）。` })
+        }
+      }
+    } catch (error) {
+      logger.warn(`dsh-world-qq: 入站图片预处理失败：${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      try { rmSync(tempFile) } catch {}
+    }
+    if (extra.length) void preprocessor.prune()
+    return extra
   }
 
   async function handleEvent(event) {
@@ -1023,7 +1238,19 @@ export function apply(ctx, config = {}) {
       accountId: selfId,
       mentionIds,
     })
-    if (!allowedOrRecord(identity)) return
+    if (!allowedOrRecord(identity)) {
+      // 管理例外：管理员/主人可以把当前会话加入白名单或移出黑名单，
+      // 所以白名单外的会话也要让 4 级以上的管理指令通过。
+      const leaderId = String(event.user_id ?? '')
+      if (commands && authorityGuard.levelOf(leaderId) >= 4 && !info.images.length && !info.records.length) {
+        try {
+          await commands(identity, truncateIncoming(renderSegments(segments, [])), info)
+        } catch (error) {
+          logger.warn(`dsh-world-qq: 管理指令处理失败：${error instanceof Error ? error.message : String(error)}`)
+        }
+      }
+      return
+    }
     const groupName = groupId ? await resolveGroupName(groupId) : undefined
     if (groupName) identity = eventIdentity(event, { accountId: selfId, groupName, mentionIds })
     const forward = await expandForwards(segments, event.message_id)
@@ -1042,10 +1269,10 @@ export function apply(ctx, config = {}) {
         try { return ctx.get('speechToText') } catch { return undefined }
       },
     })))
-    const mediaNotes = await downloadIncomingMedia(event, identity, info)
+    const media = await downloadIncomingMedia(event, identity, info)
     const baseText = truncateIncoming(renderSegments(segments, voiceTexts))
-    const text = [baseText, forwardText, ...mediaNotes].filter(Boolean).join('\n')
-    if (await handleOwnerCommand(identity, text, info)) return
+    let text = [baseText, forwardText, ...media.notes].filter(Boolean).join('\n')
+    if (!info.images.length && !info.records.length && commands && await commands(identity, text, info)) return
     const isGroup = identity.conversationType === 'group'
     const directed = directedAtHer({
       segments,
@@ -1057,6 +1284,25 @@ export function apply(ctx, config = {}) {
       groupId: identity.conversationId,
       userId: String(event.user_id ?? ''),
     })
+    const mode = qq.chatModeEnabled
+      ? chatModes.modeOf(identity.conversationType, identity.conversationId)
+      : 'normal'
+    const wantReply = (() => {
+      if (!qq.autoReply || muted(qq)) return false
+      if (mode === 'silent') return false
+      if (mode === 'active') return true
+      if (mode === 'quiet') return directed
+      if (mode === 'chatty') {
+        return directed || chattyGate.allow(`${identity.conversationType}:${identity.conversationId}`)
+      }
+      return directed
+    })()
+
+    // 有 B 站链接且确实要回这条消息时，才去取视频信息，避免影响普通闲聊。
+    if (wantReply && qq.bilibiliEnabled) {
+      const note = await bilibili.enrich(baseText)
+      if (note) text = [text, note].filter(Boolean).join('\n')
+    }
 
     const key = conversationKey(identity)
     const time = Number(event.time)
@@ -1074,10 +1320,29 @@ export function apply(ctx, config = {}) {
       unread: true,
     })
 
-    const wantImages = info.images.length > 0 && (!isGroup || directed || config.downloadGroupContextImages !== false)
+    const wantImages = info.images.length > 0 && (!isGroup || directed || wantReply || config.downloadGroupContextImages !== false)
     const images = wantImages
-      ? await storeIncomingImages(ctx, client, info.images, logger)
-      : { refs: [], failed: 0 }
+      ? await storeIncomingImages(ctx, client, info.images, logger, {
+          onBytes: async ({ data, mediaType, image, store: attachmentStore }) => buildPreviewImages({
+            data, mediaType, image, attachmentStore,
+          }),
+        })
+      : { refs: [], failed: 0, derived: [] }
+    if (media.localImages.length) {
+      const local = await storeLocalImages(ctx, media.localImages, logger)
+      if (local.refs.length) {
+        images.derived = [
+          ...(images.derived ?? []),
+          ...local.refs.map(ref => ({ ref, caption: '这是刚收到的视频的分镜图，按从左到右、从上到下看。' })),
+        ]
+        void preprocessor.prune()
+      }
+      if (local.note) images.note = [images.note, local.note].filter(Boolean).join('\n')
+    }
+    if (images.derived?.length) {
+      images.refs = [...images.refs, ...images.derived.map(item => item.ref)]
+      images.note = [images.note, ...images.derived.map(item => item.caption)].filter(Boolean).join('\n')
+    }
     const quote = info.replyId ? await resolveQuote(info.replyId) : undefined
 
     const userText = text || (images.refs.length ? '[图片]' : '')
@@ -1091,9 +1356,23 @@ export function apply(ctx, config = {}) {
       images: images.refs,
     }
 
+    if (qq.chatlogEnabled) {
+      chatLog.append({
+        at: occurredAt,
+        kind: identity.conversationType,
+        id: identity.conversationId,
+        role: 'user',
+        speakerId: identity.speakerId,
+        speakerName: baseEntry.speakerName,
+        text: userText,
+        messageId: baseEntry.id,
+        account: identity.accountId,
+      })
+    }
+
     // Not addressed to her (group mention mode / silence / autoReply off): keep
     // it in the recent context, including downloaded image references.
-    if (!directed || muted(qq) || !qq.autoReply) {
+    if (!wantReply) {
       await flushPendingBatch(key)
       pushContext(key, baseEntry)
       return
@@ -1315,6 +1594,12 @@ export function apply(ctx, config = {}) {
         stats.failed += 1
         stats.lastError = error instanceof Error ? error.message : String(error)
       },
+      onDropped: (item, error) => {
+        stats.dropped = (stats.dropped ?? 0) + 1
+        stats.lastDroppedAt = new Date().toISOString()
+        stats.lastError = `${item?.kind ?? '?'}:${item?.targetId ?? '?'} ${error instanceof Error ? error.message : String(error)}`
+        logger.warn(`dsh-world-qq: 放弃一条发不出去的消息（${stats.lastError}）`)
+      },
       retryable: canRetryOutbox,
     })
     sender = createSender({
@@ -1322,12 +1607,16 @@ export function apply(ctx, config = {}) {
       client,
       roomDir: paths.roomDir,
       logger,
-      sendStickers: qq.sendStickers,
+      sendStickers: () => qq.sendStickers,
       splitSentences: () => qq.splitSentences,
       allowGroups: () => qq.allowGroups,
       synthesizeVoice,
       ttsEnabled: () => qq.ttsEnabled,
       ttsMaxChars: () => qq.ttsMaxChars,
+      ttsFallbackText: () => qq.ttsFallbackText,
+      stickerLibrary,
+      songLibrary,
+      account: () => client?.selfId || state.account || 'default',
       maxMediaBytes: Math.max(1, Math.min(100, Number(qq.mediaMaxMb) || 25)) * 1024 * 1024,
       searchDirs: [
         paths.roomDir,
@@ -1335,6 +1624,27 @@ export function apply(ctx, config = {}) {
         safeRoomSubdir(paths.roomDir, qq.videosDir, DEFAULT_VIDEOS_DIR),
         safeRoomSubdir(paths.roomDir, qq.stickersDir, DEFAULT_STICKERS_DIR),
       ],
+    })
+    commands = createCommands({
+      qq,
+      saveHot,
+      permissions: authorityGuard,
+      chatModes,
+      sender,
+      presence,
+      paths,
+      readJson,
+      selfId: () => client?.selfId ?? '',
+      stickerLibrary,
+      state,
+      worldId,
+      pendingOutbox: () => outbox?.pending?.() ?? 0,
+      getSpeechToText: () => {
+        try { return ctx.get('speechToText') } catch { return undefined }
+      },
+      songLibrary,
+      memeWiki,
+      logger,
     })
     state.getPendingOutbox = () => outbox?.pending?.() ?? 0
     state.getOutboxItems = () => outbox?.list?.() ?? []
@@ -1380,6 +1690,7 @@ export function apply(ctx, config = {}) {
     activeReplyTargets.clear()
     groupFileCache.clear()
     seenInbound.clear()
+    flushSeen()
     saveContexts()
     store.close()
     contexts.clear()

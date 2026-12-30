@@ -20,6 +20,8 @@
         #   accessToken: ''
         #   allowPrivate: []
         #   allowGroups: []
+        #   blockPrivate: []        # 黑名单优先于白名单
+        #   blockGroups: []
         #   ownerQQ: ''
         #   groupTrigger: mention
         #   groupTriggers: {}
@@ -27,6 +29,48 @@
         #   autoReply: true
         #   contextMessages: 6
         #   bindHomeSession: owner
+        #   # 权限与接话模式（可在 QQ 聊天里用 /auth、/mode、/wl、/bl 直接改）
+        #   authorityEnabled: true
+        #   chatModeEnabled: true
+        #   chattyChance: 0.2
+        #   chattyCooldownMinutes: 10
+        #   chatlogEnabled: true
+        #   chatlogMaxMb: 8
+        #   # 表情库（按机器人账号隔离）与入站媒体预处理
+        #   collectStickers: true
+        #   stickerLibraryDir: qq表情库
+        #   stickerMaxPerAccount: 500
+        #   preprocessGif: true
+        #   preprocessLongImage: true
+        #   preprocessVideo: false
+        #   preprocessDir: qq图片预览
+        #   ffmpegPath: ''            # 留空则用 PATH 里的 ffmpeg
+        #   dedupeTtlHours: 6
+        #   # TTS 走宿主的 speechSynthesis（如 dsh-xiaomi-tts）：
+        #   ttsEnabled: true
+        #   ttsMaxChars: 200
+        #   ttsProvider: ''          # 留空用宿主默认
+        #   ttsVoice: ''             # 音色 id，可从控制台的下拉里选
+        #   ttsInstruction: ''       # 声音风格描述（模型支持时生效）
+        #   ttsRate: 0               # 0 表示用服务默认语速
+        #   ttsFormat: auto          # auto、silk、wav、mp3
+        #   ttsFallbackText: true    # 合成失败时改发文字
+        #   # 世界增强（生图 / 点歌 / 梗库 / B 站），默认全部关闭
+        #   imagegenEnabled: false
+        #   imagegenBaseUrl: ''      # OpenAI 兼容网关，如 https://api.openai.com/v1
+        #   imagegenModel: ''        # 如 gpt-image-1，留空用服务默认
+        #   imagegenSize: 1024x1024
+        #   imagegenDir: qq生图      # 相对角色房间
+        #   imagegenMinLevel: 2      # 画图所需最低权限
+        #   songEnabled: false
+        #   songDir: qq点歌           # 把 mp3/wav/flac 放这里
+        #   rvcEndpoint: ''          # 可选，翻唱推理服务
+        #   memeEnabled: false
+        #   memeSyncUrl: ''          # 可选，远程梗库 JSON
+        #   bilibiliEnabled: false
+        #   bilibiliAutoPreview: true
+        #   bilibiliSaveCover: true
+        #   bilibiliDir: qqB站
         # Local speechToText (e.g. SenseVoice) is used automatically when the
         # host has that service. The optional HTTP endpoint below is a fallback:
         # OpenAI-compatible /audio/transcriptions.

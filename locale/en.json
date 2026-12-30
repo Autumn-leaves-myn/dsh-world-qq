@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "World QQ bridge",
-    "description": "Connects a OneBot v11 QQ account to dsh-world sessions, keeping the world's persona and memory while adding group images and voice transcription."
+    "description": "Connects a OneBot v11 QQ account to dsh-world sessions, keeping the world's persona and memory while adding group images, voice transcription, 1–5 level authority, per-chat reply modes, a sticker library, inbound media previews, plus built-in image generation, song requests, a meme wiki, and Bilibili link parsing."
   }
 }

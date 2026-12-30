@@ -83,6 +83,22 @@ window.__ModuleLoader__.load({
       background: `color-mix(in srgb, ${color} 12%, transparent)`,
     })
 
+    const LEVEL_OPTIONS = [
+      [1, '一级 · 白名单用户'],
+      [2, '二级 · 受限能力'],
+      [3, '三级 · 可信用户'],
+      [4, '四级 · 管理员'],
+      [5, '五级 · 主人'],
+    ]
+
+    const MODE_OPTIONS = [
+      ['silent', 'silent 只看不回'],
+      ['quiet', 'quiet 只回被叫到'],
+      ['normal', 'normal 跟随默认'],
+      ['chatty', 'chatty 偶尔插话'],
+      ['active', 'active 每句都接'],
+    ]
+
     async function getJson(path) {
       const response = await fetch(path)
       const data = await response.json().catch(() => ({}))
@@ -115,6 +131,8 @@ window.__ModuleLoader__.load({
           ownerQQ: qq.ownerQQ || '',
           allowPrivate: [...(qq.allowPrivate || [])],
           allowGroups: [...(qq.allowGroups || [])],
+          blockPrivate: [...(qq.blockPrivate || [])],
+          blockGroups: [...(qq.blockGroups || [])],
           groupTrigger: qq.groupTrigger || 'mention',
           groupKeywordsText: (qq.groupKeywords || []).join(', '),
           groupTriggers: { ...(qq.groupTriggers || {}) },
@@ -141,6 +159,42 @@ window.__ModuleLoader__.load({
           splitSentences: qq.splitSentences === true,
           ttsEnabled: qq.ttsEnabled === true,
           ttsMaxChars: qq.ttsMaxChars ?? 200,
+          ttsProvider: qq.ttsProvider || '',
+          ttsVoice: qq.ttsVoice || '',
+          ttsInstruction: qq.ttsInstruction || '',
+          ttsRate: qq.ttsRate ?? 0,
+          ttsFormat: qq.ttsFormat || 'auto',
+          ttsFallbackText: qq.ttsFallbackText !== false,
+          authorityEnabled: qq.authorityEnabled !== false,
+          chatModeEnabled: qq.chatModeEnabled !== false,
+          chattyChance: qq.chattyChance ?? 0.2,
+          chattyCooldownMinutes: qq.chattyCooldownMinutes ?? 10,
+          chatlogEnabled: qq.chatlogEnabled !== false,
+          chatlogMaxMb: qq.chatlogMaxMb ?? 8,
+          collectStickers: qq.collectStickers !== false,
+          stickerLibraryDir: qq.stickerLibraryDir || 'qq表情库',
+          stickerMaxPerAccount: qq.stickerMaxPerAccount ?? 500,
+          preprocessGif: qq.preprocessGif !== false,
+          preprocessLongImage: qq.preprocessLongImage !== false,
+          preprocessVideo: qq.preprocessVideo === true,
+          preprocessDir: qq.preprocessDir || 'qq图片预览',
+          ffmpegPath: qq.ffmpegPath || '',
+          dedupeTtlHours: qq.dedupeTtlHours ?? 6,
+          imagegenEnabled: qq.imagegenEnabled === true,
+          imagegenBaseUrl: qq.imagegenBaseUrl || '',
+          imagegenModel: qq.imagegenModel || '',
+          imagegenSize: qq.imagegenSize || '1024x1024',
+          imagegenDir: qq.imagegenDir || 'qq生图',
+          imagegenMinLevel: qq.imagegenMinLevel ?? 2,
+          songEnabled: qq.songEnabled === true,
+          songDir: qq.songDir || 'qq点歌',
+          rvcEndpoint: qq.rvcEndpoint || '',
+          memeEnabled: qq.memeEnabled === true,
+          memeSyncUrl: qq.memeSyncUrl || '',
+          bilibiliEnabled: qq.bilibiliEnabled === true,
+          bilibiliAutoPreview: qq.bilibiliAutoPreview !== false,
+          bilibiliSaveCover: qq.bilibiliSaveCover !== false,
+          bilibiliDir: qq.bilibiliDir || 'qqB站',
           qzoneWatch: qq.qzoneWatch === true,
           qzoneWatchMinutes: qq.qzoneWatchMinutes ?? 5,
           heartbeatSeconds: qq.heartbeatSeconds ?? 30,
@@ -343,6 +397,44 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const [manage, setManage] = useState(null)
+      const [authorityDraft, setAuthorityDraft] = useState({ userId: '', level: 2 })
+      const [modeDraft, setModeDraft] = useState({ kind: 'group', id: '', mode: 'normal', minutes: '' })
+      const [stickerLabels, setStickerLabels] = useState({})
+
+      const loadManage = useCallback(async () => {
+        try {
+          setManage(await getJson(API + '/manage'))
+        } catch (err) {
+          setManage(null)
+        }
+      }, [])
+
+      useEffect(() => {
+        if (!['chats', 'voice', 'media'].includes(tab)) return undefined
+        void loadManage()
+        return undefined
+      }, [tab, loadManage])
+
+      const manageAction = async (action, body, okText) => {
+        setActionBusy(action)
+        setActionMessage('')
+        setError('')
+        try {
+          const response = await fetch(API + '/manage', {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, ...body }),
+          })
+          const data = await response.json().catch(() => ({}))
+          if (!response.ok || data.ok === false) throw new Error(data.error || `操作失败（HTTP ${response.status}）`)
+          setActionMessage(okText)
+          await loadManage()
+        } catch (err) {
+          setError(err instanceof Error ? err.message : String(err))
+        } finally {
+          setActionBusy('')
+        }
+      }
+
       const patchQq = (patch) => setDraft(d => d ? { ...d, qq: { ...d.qq, ...patch } } : d)
       const patchAsr = (patch) => setDraft(d => d ? { ...d, asr: { ...d.asr, ...patch } } : d)
 
@@ -364,6 +456,8 @@ window.__ModuleLoader__.load({
               ownerQQ: draft.qq.ownerQQ.trim(),
               allowPrivate: draft.qq.allowPrivate.map(String),
               allowGroups: draft.qq.allowGroups.map(String),
+              blockPrivate: draft.qq.blockPrivate.map(String),
+              blockGroups: draft.qq.blockGroups.map(String),
               groupTrigger: draft.qq.groupTrigger,
               groupKeywords: draft.qq.groupKeywordsText.split(/[\n,，;；]+/).map(item => item.trim()).filter(Boolean),
               groupTriggers: draft.qq.groupTriggers,
@@ -390,6 +484,42 @@ window.__ModuleLoader__.load({
               splitSentences: draft.qq.splitSentences,
               ttsEnabled: draft.qq.ttsEnabled,
               ttsMaxChars: Number(draft.qq.ttsMaxChars) || 200,
+              ttsProvider: draft.qq.ttsProvider.trim(),
+              ttsVoice: draft.qq.ttsVoice.trim(),
+              ttsInstruction: draft.qq.ttsInstruction.trim(),
+              ttsRate: Number(draft.qq.ttsRate) || 0,
+              ttsFormat: draft.qq.ttsFormat,
+              ttsFallbackText: draft.qq.ttsFallbackText,
+              authorityEnabled: draft.qq.authorityEnabled,
+              chatModeEnabled: draft.qq.chatModeEnabled,
+              chattyChance: Number(draft.qq.chattyChance),
+              chattyCooldownMinutes: Number(draft.qq.chattyCooldownMinutes) || 10,
+              chatlogEnabled: draft.qq.chatlogEnabled,
+              chatlogMaxMb: Number(draft.qq.chatlogMaxMb) || 8,
+              collectStickers: draft.qq.collectStickers,
+              stickerLibraryDir: draft.qq.stickerLibraryDir.trim() || 'qq表情库',
+              stickerMaxPerAccount: Number(draft.qq.stickerMaxPerAccount) || 500,
+              preprocessGif: draft.qq.preprocessGif,
+              preprocessLongImage: draft.qq.preprocessLongImage,
+              preprocessVideo: draft.qq.preprocessVideo,
+              preprocessDir: draft.qq.preprocessDir.trim() || 'qq图片预览',
+              ffmpegPath: draft.qq.ffmpegPath.trim(),
+              dedupeTtlHours: Number(draft.qq.dedupeTtlHours) || 6,
+              imagegenEnabled: draft.qq.imagegenEnabled,
+              imagegenBaseUrl: draft.qq.imagegenBaseUrl.trim(),
+              imagegenModel: draft.qq.imagegenModel.trim(),
+              imagegenSize: draft.qq.imagegenSize.trim() || '1024x1024',
+              imagegenDir: draft.qq.imagegenDir.trim() || 'qq生图',
+              imagegenMinLevel: Number(draft.qq.imagegenMinLevel) || 2,
+              songEnabled: draft.qq.songEnabled,
+              songDir: draft.qq.songDir.trim() || 'qq点歌',
+              rvcEndpoint: draft.qq.rvcEndpoint.trim(),
+              memeEnabled: draft.qq.memeEnabled,
+              memeSyncUrl: draft.qq.memeSyncUrl.trim(),
+              bilibiliEnabled: draft.qq.bilibiliEnabled,
+              bilibiliAutoPreview: draft.qq.bilibiliAutoPreview,
+              bilibiliSaveCover: draft.qq.bilibiliSaveCover,
+              bilibiliDir: draft.qq.bilibiliDir.trim() || 'qqB站',
               qzoneWatch: draft.qq.qzoneWatch,
               qzoneWatchMinutes: Number(draft.qq.qzoneWatchMinutes) || 5,
               heartbeatSeconds: Number(draft.qq.heartbeatSeconds ?? 30),
@@ -618,6 +748,103 @@ window.__ModuleLoader__.load({
               onChange: values => patchQq({ allowGroups: values }),
             }),
           ),
+          h(Card, { title: '黑名单', desc: '黑名单优先于白名单：命中的私聊或群不会进入世界会话，也不会出现在 qq_chats 里。' },
+            h(ChatPicker, {
+              label: '私聊黑名单', hint: '可以在 QQ 里直接说「把这个人加入黑名单」',
+              selected: draft.qq.blockPrivate, options: privateOptions,
+              addPlaceholder: '输入 QQ 号',
+              onChange: values => patchQq({ blockPrivate: values }),
+            }),
+            h(ChatPicker, {
+              label: '群黑名单', hint: '加入黑名单时会同时从白名单移除',
+              selected: draft.qq.blockGroups, options: groupOptions,
+              addPlaceholder: '输入群号',
+              onChange: values => patchQq({ blockGroups: values }),
+            }),
+          ),
+          h(Card, { title: '权限等级', desc: '1 级白名单用户、2 级可用受限能力、3 级可信用户、4 级管理员、5 级主人。主人 QQ 默认 5 级；也可以直接在 QQ 里说「把 @某人 设为二级」。' },
+            h(ToggleRow, {
+              label: '启用分级权限', value: draft.qq.authorityEnabled,
+              hint: '关闭后所有白名单成员按普通用户处理，只有主人保留管理能力',
+              onChange: value => patchQq({ authorityEnabled: value }),
+            }),
+            (manage?.authorities || []).length
+              ? (manage.authorities).map(row => h('div', { key: row.userId, className: 'wqq-trigger-row' },
+                  h('div', { className: 'wqq-trigger-name' }, row.label, h('span', { className: 'wqq-trigger-id' }, row.userId)),
+                  h('button', {
+                    type: 'button', className: 'wqq-btn wqq-btn-secondary wqq-btn-small',
+                    disabled: actionBusy === 'removeLevel',
+                    onClick: () => void manageAction('removeLevel', { userId: row.userId }, `已清除 QQ ${row.userId} 的单独等级`),
+                  }, '清除'),
+                ))
+              : h('div', { className: 'wqq-hint', style: { marginBottom: 10 } }, manage ? '还没有单独设置过等级。' : '正在读取权限…'),
+            h('div', { className: 'wqq-add-row', style: { marginTop: 10 } },
+              h('input', {
+                className: 'wqq-input', value: authorityDraft.userId, placeholder: 'QQ 号',
+                onChange: event => setAuthorityDraft({ ...authorityDraft, userId: event.target.value }),
+              }),
+              h('select', {
+                className: 'wqq-select', style: { width: 190, flex: '0 0 auto' },
+                value: String(authorityDraft.level),
+                onChange: event => setAuthorityDraft({ ...authorityDraft, level: Number(event.target.value) }),
+              }, LEVEL_OPTIONS.map(([value, text]) => h('option', { key: value, value: String(value) }, text))),
+              h('button', {
+                type: 'button', className: 'wqq-btn wqq-btn-primary wqq-btn-small',
+                disabled: actionBusy === 'setLevel' || !/^\d{4,20}$/.test(authorityDraft.userId.trim()),
+                onClick: () => void manageAction('setLevel', { userId: authorityDraft.userId.trim(), level: authorityDraft.level }, '已更新权限等级'),
+              }, '设置'),
+            ),
+            actionMessage ? h('div', { className: 'wqq-note wqq-note-ok', style: { marginTop: 10 }, role: 'status' }, actionMessage) : null,
+          ),
+          h(Card, { title: '会话接话模式', desc: 'silent 只看不回、quiet 只回被叫到、normal 跟随默认、chatty 偶尔插话、active 每句都接。可以带分钟数做临时设置，到点自动恢复。' },
+            h(ToggleRow, {
+              label: '启用按会话接话模式', value: draft.qq.chatModeEnabled,
+              hint: '关闭后所有会话按群聊触发规则处理',
+              onChange: value => patchQq({ chatModeEnabled: value }),
+            }),
+            h('div', { className: 'wqq-grid2' },
+              renderField('chatty 插话概率', draft.qq.chattyChance, value => patchQq({ chattyChance: value }), { type: 'number', hint: '0 到 1，默认 0.2；没被叫到时按这个概率插话' }),
+              renderField('chatty 冷却（分钟）', draft.qq.chattyCooldownMinutes, value => patchQq({ chattyCooldownMinutes: value }), { type: 'number', hint: '同一个会话两次插话的最短间隔，默认 10' }),
+            ),
+            (manage?.modes || []).length
+              ? (manage.modes).map(row => h('div', { key: `${row.kind}:${row.id}`, className: 'wqq-trigger-row' },
+                  h('div', { className: 'wqq-trigger-name' },
+                    `${row.kind === 'group' ? '群' : '私聊'} ${row.id} · ${row.label}`,
+                    row.minutesLeft ? h('span', { className: 'wqq-trigger-id' }, `还剩 ${row.minutesLeft} 分钟`) : null),
+                  h('button', {
+                    type: 'button', className: 'wqq-btn wqq-btn-secondary wqq-btn-small',
+                    disabled: actionBusy === 'clearMode',
+                    onClick: () => void manageAction('clearMode', { kind: row.kind, id: row.id }, '已恢复默认接话规则'),
+                  }, '恢复默认'),
+                ))
+              : h('div', { className: 'wqq-hint', style: { margin: '6px 0 10px' } }, '所有会话都在跟随默认规则。'),
+            h('div', { className: 'wqq-add-row', style: { marginTop: 10, flexWrap: 'wrap' } },
+              h('select', {
+                className: 'wqq-select', style: { width: 110, flex: '0 0 auto' },
+                value: modeDraft.kind, onChange: event => setModeDraft({ ...modeDraft, kind: event.target.value }),
+              }, h('option', { value: 'group' }, '群聊'), h('option', { value: 'private' }, '私聊')),
+              h('input', {
+                className: 'wqq-input', value: modeDraft.id, placeholder: '群号或 QQ 号',
+                onChange: event => setModeDraft({ ...modeDraft, id: event.target.value }),
+              }),
+              h('select', {
+                className: 'wqq-select', style: { width: 140, flex: '0 0 auto' },
+                value: modeDraft.mode, onChange: event => setModeDraft({ ...modeDraft, mode: event.target.value }),
+              }, MODE_OPTIONS.map(([value, text]) => h('option', { key: value, value }, text))),
+              h('input', {
+                className: 'wqq-input', style: { width: 110, flex: '0 0 auto' }, type: 'number', min: 0, max: 10080,
+                value: modeDraft.minutes, placeholder: '分钟（可空）',
+                onChange: event => setModeDraft({ ...modeDraft, minutes: event.target.value }),
+              }),
+              h('button', {
+                type: 'button', className: 'wqq-btn wqq-btn-primary wqq-btn-small',
+                disabled: actionBusy === 'setMode' || !/^\d{4,20}$/.test(modeDraft.id.trim()),
+                onClick: () => void manageAction('setMode', {
+                  kind: modeDraft.kind, id: modeDraft.id.trim(), mode: modeDraft.mode, minutes: Number(modeDraft.minutes) || 0,
+                }, '已更新会话接话模式'),
+              }, '应用'),
+            ),
+          ),
           h(Card, { title: '默认群聊触发', desc: '没有单独设置的群使用这个规则。' },
             renderSelect('默认群聊模式', draft.qq.groupTrigger, [
               ['mention', '只接被叫到的（@ / 引用 / 关键词）'],
@@ -676,6 +903,8 @@ window.__ModuleLoader__.load({
         const ttsProviderText = tts.available
           ? (tts.provider || (tts.providers || []).filter(provider => provider.ready).map(provider => provider.id || provider.name).join('、') || '已启用')
           : '未检测到 speechSynthesis 服务'
+        const ttsVoiceOptions = [...new Set((tts.providers || []).flatMap(provider =>
+          (provider.models || []).flatMap(model => (model.voices || []).map(voice => voice.id))))]
         return h(React.Fragment, null,
           h(Card, { title: '语音发送（TTS）', desc: '接入 dsh-xiaomi-tts 后，模型可以选择用 [[tts:要念的文字]] 把一段话合成语音发到 QQ；普通回复保持文字，不会自动合成。' },
             h('div', { className: 'wqq-grid' },
@@ -700,6 +929,44 @@ window.__ModuleLoader__.load({
                 onChange: event => patchQq({ ttsMaxChars: event.target.value }),
               }),
             ),
+            h('div', { className: 'wqq-grid2' },
+              h(Field, { label: '语音 provider', hint: '留空使用宿主当前选中的 provider' },
+                h('select', { className: 'wqq-select', value: draft.qq.ttsProvider, onChange: event => patchQq({ ttsProvider: event.target.value }) },
+                  h('option', { value: '' }, '默认'),
+                  (tts.providers || []).map(provider => h('option', { key: provider.id, value: provider.id },
+                    `${provider.name || provider.id}${provider.ready ? '' : `（${provider.phase || '未就绪'}）`}`)),
+                  ...(draft.qq.ttsProvider && !(tts.providers || []).some(provider => provider.id === draft.qq.ttsProvider)
+                    ? [h('option', { key: draft.qq.ttsProvider, value: draft.qq.ttsProvider }, `${draft.qq.ttsProvider}（当前配置）`)]
+                    : []),
+                )),
+              h(Field, { label: '音色', hint: '留空使用 provider 当前音色；可参考下面的候选项' },
+                h(React.Fragment, null,
+                  h('input', {
+                    className: 'wqq-input', list: 'wqq-tts-voices', value: draft.qq.ttsVoice,
+                    placeholder: '音色 id，留空用默认',
+                    onChange: event => patchQq({ ttsVoice: event.target.value }),
+                  }),
+                  h('datalist', { id: 'wqq-tts-voices' }, ttsVoiceOptions.map(id => h('option', { key: id, value: id }))),
+                )),
+            ),
+            h('div', { className: 'wqq-grid2' },
+              renderField('语速倍率', draft.qq.ttsRate, value => patchQq({ ttsRate: value }), { type: 'number', hint: '0 表示用服务默认语速；例如 1.15 会稍快' }),
+              renderSelect('音频格式', draft.qq.ttsFormat, [
+                ['auto', '自动（优先 silk）'],
+                ['silk', 'silk'],
+                ['wav', 'wav'],
+                ['mp3', 'mp3'],
+              ], value => patchQq({ ttsFormat: value })),
+            ),
+            renderTextArea('声音风格描述', draft.qq.ttsInstruction, value => patchQq({ ttsInstruction: value }), {
+              rows: 2,
+              hint: '可选；支持风格控制的模型会把它当作朗读要求，例如「轻声、稍慢、带笑意」',
+            }),
+            h(ToggleRow, {
+              label: '合成失败时改发文字', value: draft.qq.ttsFallbackText,
+              hint: '关闭后失败只留一条「语音没能生成」提示，不再发原文',
+              onChange: value => patchQq({ ttsFallbackText: value }),
+            }),
             h('div', { className: 'wqq-hint' }, '只有带 [[tts:...]] 的回复才会消耗 TTS 额度；普通文字不会自动变语音。[[voice:房间内路径]] 仍可直接发送本地语音文件。'),
           ),
           h(Card, { title: '本地语音识别', desc: '收到 QQ 语音时自动使用 DSH 的 speechToText 服务；可以指定优先使用哪个本地/云端 provider。' },
@@ -739,6 +1006,17 @@ window.__ModuleLoader__.load({
               renderField('模型', draft.asr.model, value => patchAsr({ model: value }), { placeholder: '可选' }),
               renderSelect('语言', draft.asr.language, languageOptions.map(value => [value, value === '' ? '默认（auto）' : value]), value => patchAsr({ language: value })),
             ),
+          ),
+          h(Card, { title: '语音发送历史', desc: '最近 30 条 [[tts:...]] 的结果，只记录文字摘要，不保存音频。' },
+            (manage?.voiceHistory || []).length
+              ? (manage.voiceHistory).map((row, index) => h('div', { key: `${row.at}-${index}`, className: 'wqq-trigger-row' },
+                  h('div', { className: 'wqq-trigger-name' },
+                    `${row.ok ? '✓' : '✗'} ${row.text || '（空）'}`,
+                    h('span', { className: 'wqq-trigger-id' },
+                      `${new Date(row.at).toLocaleString('zh-CN')}${row.provider ? ` · ${row.provider}` : ''}${row.format ? ` · ${row.format}` : ''}${row.chars ? ` · ${row.chars} 字` : ''}`),
+                    row.error ? h('div', { className: 'wqq-hint' }, row.error) : null),
+                ))
+              : h('div', { className: 'wqq-hint' }, manage ? '还没有发过语音。' : '正在读取语音历史…'),
           ),
         )
       }
@@ -782,6 +1060,115 @@ window.__ModuleLoader__.load({
             renderField('收藏表情保存目录', draft.qq.stickersDir, value => patchQq({ stickersDir: value }), { hint: '相对角色房间目录，例如 qq收到的表情' }),
             h('div', { className: 'wqq-hint' }, '文件上传：回复里的 [[file:路径]] 会优先走 OneBot 的 upload_group_file / upload_private_file，必要时自动回退到 upload_file_stream。收藏表情通过 fetch_custom_face_detail 解析名称，再用 send_custom_face 发送。'),
           ),
+          h(Card, { title: '表情库（按机器人账号隔离）', desc: '收到表情时自动收进当前机器人账号自己的表情库；回复里写 [[sticker:名称]] 会先查这里，再退回 QQ 收藏表情。' },
+            h(ToggleRow, {
+              label: '自动收集收到的表情', value: draft.qq.collectStickers,
+              hint: '按内容去重，同一个账号内的表情才会互相匹配',
+              onChange: value => patchQq({ collectStickers: value }),
+            }),
+            h('div', { className: 'wqq-grid2' },
+              renderField('表情库目录', draft.qq.stickerLibraryDir, value => patchQq({ stickerLibraryDir: value }), { hint: '相对角色房间目录，例如 qq表情库；修改后需要重启插件' }),
+              renderField('每个账号最多保存', draft.qq.stickerMaxPerAccount, value => patchQq({ stickerMaxPerAccount: value }), { type: 'number', hint: '50 到 2000，默认 500；超出后丢弃最旧的' }),
+            ),
+            (manage?.accounts || []).length
+              ? h('div', { className: 'wqq-chips' }, (manage.accounts).map(row => h('span', { key: row.account, className: 'wqq-chip' }, `${row.account} · ${row.count} 个`)))
+              : null,
+            (manage?.stickers || []).length
+              ? (manage.stickers).map(item => h('div', { key: item.id, className: 'wqq-trigger-row' },
+                  h('div', { className: 'wqq-trigger-name' },
+                    h('input', {
+                      className: 'wqq-input', style: { width: 220 },
+                      value: stickerLabels[item.id] ?? item.label,
+                      onChange: event => setStickerLabels({ ...stickerLabels, [item.id]: event.target.value }),
+                    }),
+                    h('span', { className: 'wqq-trigger-id' }, item.id)),
+                  h('div', { style: { display: 'flex', gap: 6, flex: '0 0 auto' } },
+                    h('button', {
+                      type: 'button', className: 'wqq-btn wqq-btn-secondary wqq-btn-small',
+                      disabled: actionBusy === 'annotateSticker',
+                      onClick: () => void manageAction('annotateSticker', {
+                        sticker: item.id, label: (stickerLabels[item.id] ?? item.label).trim(),
+                      }, '已更新表情名称'),
+                    }, '改名'),
+                    h('button', {
+                      type: 'button', className: 'wqq-btn wqq-btn-secondary wqq-btn-small',
+                      disabled: actionBusy === 'deleteSticker',
+                      onClick: () => void manageAction('deleteSticker', { sticker: item.id }, '已删除表情'),
+                    }, '删除'),
+                  ),
+                ))
+              : h('div', { className: 'wqq-hint' }, manage ? '这个账号的表情库还是空的：收到表情后会自动收进来。' : '正在读取表情库…'),
+          ),
+          h(Card, { title: '入站图片预处理', desc: '模型看不到 GIF 动画、超长截图和视频画面；这里用本机 FFmpeg 转成静态图一起发给模型。找不到 FFmpeg 时会自动跳过，不影响消息本身。' },
+            h('div', { className: 'wqq-grid2' },
+              h(ToggleRow, {
+                label: 'GIF 转 3×3 关键帧', value: draft.qq.preprocessGif,
+                hint: '取前 3 秒均匀抽 9 帧拼成一张网格',
+                onChange: value => patchQq({ preprocessGif: value }),
+              }),
+              h(ToggleRow, {
+                label: '长截图自动分段', value: draft.qq.preprocessLongImage,
+                hint: '宽高比达到 3 倍时纵向切段，相邻段保留少量重叠',
+                onChange: value => patchQq({ preprocessLongImage: value }),
+              }),
+              h(ToggleRow, {
+                label: '视频生成 3×3 分镜', value: draft.qq.preprocessVideo,
+                hint: '取前 20 秒的画面；下载视频时才会触发，比较耗 CPU',
+                onChange: value => patchQq({ preprocessVideo: value }),
+              }),
+            ),
+            h('div', { className: 'wqq-grid2' },
+              renderField('预览图目录', draft.qq.preprocessDir, value => patchQq({ preprocessDir: value }), { hint: '相对角色房间目录，例如 qq图片预览' }),
+              renderField('FFmpeg 路径', draft.qq.ffmpegPath, value => patchQq({ ffmpegPath: value }), { hint: '留空则用 PATH 里的 ffmpeg；也可以设环境变量 DSH_FFMPEG_PATH' }),
+            ),
+          ),
+          h(Card, { title: '世界增强：生图 / 点歌 / 梗库 / B 站', desc: '这些能力直接内置在世界 QQ 通道里，不再安装独立插件。默认关闭，打开后才消耗外部额度或访问网络。' },
+            h('div', { className: 'wqq-grid2' },
+              h(ToggleRow, {
+                label: '生图', value: draft.qq.imagegenEnabled,
+                hint: '调用 OpenAI 兼容的 /images/generations，密钥存在凭据 dsh-world-qq/imagegen-api-key',
+                onChange: value => patchQq({ imagegenEnabled: value }),
+              }),
+              h(ToggleRow, {
+                label: '点歌', value: draft.qq.songEnabled,
+                hint: '曲库就是房间里的点歌目录，主人可用 /sing 点歌',
+                onChange: value => patchQq({ songEnabled: value }),
+              }),
+              h(ToggleRow, {
+                label: '梗知识库', value: draft.qq.memeEnabled,
+                hint: '本地 JSONL，可手工编辑；打开后模型可以用 lookup_meme / record_meme',
+                onChange: value => patchQq({ memeEnabled: value }),
+              }),
+              h(ToggleRow, {
+                label: 'B 站视频解析', value: draft.qq.bilibiliEnabled,
+                hint: '收到 BV 号或分享链接时补充标题、UP 主和封面',
+                onChange: value => patchQq({ bilibiliEnabled: value }),
+              }),
+            ),
+            h('div', { className: 'wqq-grid2' },
+              renderField('生图接口地址', draft.qq.imagegenBaseUrl, value => patchQq({ imagegenBaseUrl: value }), { hint: '例如 https://api.openai.com/v1；会补上 /images/generations' }),
+              renderField('生图模型', draft.qq.imagegenModel, value => patchQq({ imagegenModel: value }), { hint: '例如 gpt-image-1；留空用服务默认' }),
+              renderField('生图尺寸', draft.qq.imagegenSize, value => patchQq({ imagegenSize: value }), { hint: '默认 1024x1024' }),
+              renderField('画图最低权限', draft.qq.imagegenMinLevel, value => patchQq({ imagegenMinLevel: value }), { type: 'number', hint: '1 到 5，默认 2' }),
+              renderField('生图保存目录', draft.qq.imagegenDir, value => patchQq({ imagegenDir: value }), { hint: '相对角色房间，例如 qq生图' }),
+              renderField('点歌曲库目录', draft.qq.songDir, value => patchQq({ songDir: value }), { hint: '把 mp3/wav/flac 放这里，例如 qq点歌' }),
+              renderField('RVC 翻唱接口', draft.qq.rvcEndpoint, value => patchQq({ rvcEndpoint: value }), { hint: '可选；POST {audio, model} 返回音频，详见 README' }),
+              renderField('梗库同步地址', draft.qq.memeSyncUrl, value => patchQq({ memeSyncUrl: value }), { hint: '可选；远程 JSON 数组，按名称合并' }),
+            ),
+            h('div', { className: 'wqq-grid2' },
+              h(ToggleRow, {
+                label: '收到 B 站链接时自动补充信息', value: draft.qq.bilibiliAutoPreview,
+                hint: '关闭后只能用 bilibili_video 工具手动解析',
+                onChange: value => patchQq({ bilibiliAutoPreview: value }),
+              }),
+              h(ToggleRow, {
+                label: '保存 B 站封面', value: draft.qq.bilibiliSaveCover,
+                hint: '封面存进房间，方便之后引用',
+                onChange: value => patchQq({ bilibiliSaveCover: value }),
+              }),
+              renderField('B 站文件目录', draft.qq.bilibiliDir, value => patchQq({ bilibiliDir: value }), { hint: '相对角色房间，例如 qqB站' }),
+            ),
+          ),
           h(Card, { title: '可用回复标记', desc: null },
             h('div', { className: 'wqq-hint', style: { lineHeight: 1.8 } },
               '图片：[[img:房间内路径]]',
@@ -793,6 +1180,10 @@ window.__ModuleLoader__.load({
               '收藏表情：[[sticker:名称 / 序号 / emoji_id / 房间内图片路径]]',
               h('br'),
               '语音：[[voice:房间内路径]]',
+              h('br'),
+              '点歌：[[song:歌名 / 曲库序号]]',
+              h('br'),
+              '文本转语音：[[tts:要念的文字]]',
             ),
           ),
         )
@@ -827,6 +1218,17 @@ window.__ModuleLoader__.load({
               hint: '开启后会把一段回复按句号/问号/感叹号等拆成最多 12 条，代码块不拆',
               onChange: value => patchQq({ splitSentences: value }),
             }),
+          ),
+          h(Card, { title: '聊天日志与消息去重', desc: '聊天日志供 chat_history / search_chatlog 跨天回看；去重记录让重启后短时间内的重复投递仍然被挡住。' },
+            h(ToggleRow, {
+              label: '记录 QQ 聊天日志', value: draft.qq.chatlogEnabled,
+              hint: '保存到世界的 qq-world-chatlog.jsonl，超过上限自动轮转一份',
+              onChange: value => patchQq({ chatlogEnabled: value }),
+            }),
+            h('div', { className: 'wqq-grid2' },
+              renderField('日志大小上限（MB）', draft.qq.chatlogMaxMb, value => patchQq({ chatlogMaxMb: value }), { type: 'number', hint: '1 到 64，默认 8' }),
+              renderField('消息去重保留（小时）', draft.qq.dedupeTtlHours, value => patchQq({ dedupeTtlHours: value }), { type: 'number', hint: '1 到 168，默认 6' }),
+            ),
           ),
           h(Card, { title: '聊天别名', desc: '给已知 QQ 号或群号设置显示名，保存后会出现在下拉选项和日志里。' },
             aliasIds.length ? aliasIds.map(id => h('div', { key: id, className: 'wqq-trigger-row' },
@@ -874,6 +1276,7 @@ window.__ModuleLoader__.load({
                 ['已拦截', status?.blocked ?? 0],
                 ['发送成功', status?.sent ?? 0],
                 ['发送失败', status?.failed ?? 0],
+                ['放弃投递', status?.dropped ?? 0],
                 ['会话数', status?.conversations ?? 0],
                 ['最近事件', status?.lastEventAt ? new Date(status.lastEventAt).toLocaleString() : '—'],
               ].map(([label, value]) => h('div', { key: label, className: 'wqq-stat' },

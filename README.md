@@ -6,6 +6,20 @@
 
 安装后，DSH 左侧栏会出现「世界 QQ」入口。连接状态、白名单、群聊触发、语音识别、媒体下载、发送队列和诊断日志都可以在页面里查看和修改，不需要手改世界文件。
 
+## 0.14.0 新增
+
+这一版把原本需要外挂插件的几项能力直接做进了通道，默认全部关闭，按需在配置页打开：
+
+| 能力 | 内容 | 详见 |
+| --- | --- | --- |
+| 权限体系 | 1–5 级权限，主人 QQ 默认 5 级；聊天内 `/auth` 授权、`/wl` `/bl` 管理白黑名单、`/mode` `/mute` 控制接话与临时静默 | 群管理与权限、聊天内管理指令 |
+| 管理工具 | `group_settings`、`chat_history`、`search_chatlog`、`send_message`、`read_forward`，全部带权限校验 | 模型可用工具 |
+| 表情库 | 收到表情自动入库，按机器人账号隔离、按内容去重，可改名删除；`[[sticker:名称]]` 优先用本地库 | 表情库 |
+| TTS 增强 | 对接 `dsh-xiaomi-tts`：provider、音色、语速、音频格式、声音风格；语音发送历史；合成失败自动改发文字 | 语音与媒体 |
+| 入站预处理 | GIF 抽 9 帧 3×3 网格、超长截图重叠分段、视频前 20 秒分镜（需要本机 FFmpeg，缺失时自动跳过） | 语音与媒体 |
+| 世界增强 | 生图、点歌/RVC 翻唱、梗知识库、B 站链接解析，全部内置在本插件里 | 世界增强：生图 / 点歌 / 梗库 / B 站 |
+| 可靠性 | 入站去重落盘、持久化发送队列与重试、主动心跳与自动重连、诊断日志与队列可视化 | 可靠发送 |
+
 ---
 
 ## 它解决什么问题
@@ -27,11 +41,23 @@ DSH 原生 QQ 通道能用，但扩展能力有限。本插件把 QQ 传输层�
 ### 消息接入
 
 - 只处理白名单内的 QQ 私聊和群聊，支持按群单独设置触发方式
+- 黑名单优先于白名单：命中的私聊/群不会进入世界会话
 - 群聊支持 `@` 触发、关键词触发、所有消息触发；主人可在群内免 `@`
+- 关键词分两层：`groupKeywords` 是全局关键词，`groupKeywordGroups` 按群覆盖（`group_settings` 工具写入），两层同时生效
 - 同一聊天的连续消息会按合并窗口合并成一轮，避免一句一句打断
 - 最近上下文持久化保存，重启后仍然能接上话题
+- 聊天日志持久化为 JSONL，支持跨天按关键词回看（`chat_history` / `search_chatlog`）
 - 支持引用回复、合并转发展开（最多 4 层）、JSON 分享卡片、QQ 系统表情和贴纸
-- 入站消息去重、超长文本截断、被白名单拦截的消息不触发媒体下载
+- 入站消息去重（进程内 + 落盘），超长文本截断，被白名单拦截的消息不触发媒体下载
+
+### 群管理与权限
+
+- 五级权限：1 白名单用户、2 受限能力、3 可信用户、4 管理员、5 主人；主人 QQ 默认 5 级
+- 可以在 QQ 聊天里直接授权，例如「把 @某人 设为二级」、`/auth 123456 四级`
+- 管理员（4 级及以上）可以在聊天里改白名单、黑名单、群触发方式和接话模式
+- 五种会话接话模式：`silent` 只看不回、`quiet` 只回被叫到、`normal` 跟随默认、`chatty` 偶尔插话、`active` 每句都接
+- 支持临时静默：`/mute 30` 只看不回 30 分钟，到点自动恢复
+- 所有改动写入世界目录，重启后仍然生效
 
 ### 语音与媒体
 
@@ -42,13 +68,38 @@ DSH 原生 QQ 通道能用，但扩展能力有限。本插件把 QQ 传输层�
 - 回复可用标记发送图片、语音、视频、文件、表情、TTS 语音和合并转发
 - 文件发送走 `upload_group_file` / `upload_private_file`，失败自动回退 `upload_file_stream`
 - TTS 为显式模式：模型写 `[[tts:要念的文字]]` 时才合成语音，普通回复不会自动消耗语音额度
-- QQ 发语音（TTS）目前适配 `dsh-xiaomi-tts`，需要同步安装并启用后才能使用
+- TTS 适配 `dsh-xiaomi-tts`，可选 provider、音色、语速、音频格式和声音风格描述；合成失败默认改发文字，并写入语音历史
+- 入站媒体预处理（需要本机 FFmpeg）：GIF 抽 9 帧拼 3×3 网格、超长截图按重叠区间分段、视频取前 20 秒生成 3×3 分镜
+- 图片部分读取失败时，具体失败原因会写进上下文，不会只剩一个失败计数
+
+### 表情库
+
+- 收到的表情会自动收进当前机器人账号的表情库，按账号隔离，按内容去重
+- 回复里写 `[[sticker:名称]]` 时先查本地表情库（当图片发），没有才退回 QQ 收藏表情
+- 可以改名、删除；按账号限制保存数量，超出后丢弃最旧的
+
+### 世界增强：生图 / 点歌 / 梗库 / B 站
+
+这四项直接内置在通道里，不依赖额外插件，默认全部关闭：
+
+- **生图**：`draw_image` 调用 OpenAI 兼容的 `/images/generations`，结果存进房间并直接发到当前会话；API Key 存在 DSH 凭据 `dsh-world-qq/imagegen-api-key`，画图有最低权限限制
+- **点歌**：曲库就是房间里的点歌目录，`/sing 歌名` 或 `sing_song` 工具按文件名匹配后以 QQ 语音发送；配置 `rvcEndpoint` 时可把歌交给外部服务翻唱（插件本身不做模型推理）
+- **梗库**：`lookup_meme` / `record_meme` 或 `/meme 关键词`，数据在世界的 `qq-memes.jsonl`，可手工编辑；配置 `memeSyncUrl` 时能从远程 JSON 增量导入
+- **B 站**：收到 BV 号、av 号或 b23.tv 短链时补充标题、UP 主、时长、简介与封面；也可以用 `bilibili_video` 工具主动解析。只调用公开接口，不下载正片
+
+翻唱服务契约（`rvcEndpoint`）：
+
+```json
+POST { "audio": "<原曲 base64>", "filename": "晴天.mp3", "model": "音色名" }
+-> 音频二进制（wav/mp3/ogg）或 { "audio_b64": "...", "extension": ".wav" }
+```
 
 ### 可靠发送
 
 - 发送消息带持久化队列，写入 `<world>/qq-world-outbox.json`
 - QQ 未连接时也会排队，连接恢复后自动重试，重启后继续
 - 只有发送前「未连接」这类安全失败才自动重试；超时、连接中断或接口明确失败不会重试，避免重复发消息
+- 队列超过上限时丢弃最旧的待发消息，并计入 `dropped` 统计，不会把它们算成「已发送」
 - 主动心跳定时检查连接，支持 `get_status`，不支持时回退 `get_login_info`，连续失败自动重连
 
 ### QQ 空间
@@ -65,13 +116,13 @@ DSH 原生 QQ 通道能用，但扩展能力有限。本插件把 QQ 传输层�
 
 - 概览：连接状态、当前账号、世界状态、待发队列、统计信息
 - QQ 连接：OneBot 地址、Token、账号、主人 QQ、连接测试和重连
-- 群聊与白名单：私聊/群白名单、群触发规则、关键词、备注、消息合并
-- 语音与识别：本地 `speechToText` provider、HTTP ASR、TTS 开关和字数上限
-- 文件与表情：下载开关、媒体大小上限、房间内目录、表情发送
-- 高级配置：`forwardOwn`、`ownerAlwaysReply`、`splitSentences`、`qzoneWatch`、心跳等
+- 群聊与白名单：私聊/群白名单与黑名单、权限等级、会话接话模式、群触发规则、关键词、备注、消息合并
+- 语音与识别：本地 `speechToText` provider、HTTP ASR、TTS 开关、provider/音色/语速/格式/风格、语音发送历史
+- 文件与表情：下载开关、媒体大小上限、房间内目录、表情库列表（改名/删除）、入站图片预处理
+- 高级配置：`forwardOwn`、`ownerAlwaysReply`、`splitSentences`、`qzoneWatch`、聊天日志、消息去重、心跳等
 - 诊断与日志：最近事件、发送队列、测试连接、立即重连、清空待发队列、准备本地语音模型、启动 SnowLuma
 
-页面会从宿主同步世界列表、Agent 预设、语音 provider、已见过的 QQ 私聊/群、OneBot 地址和账号。白名单、触发规则、上下文、消息合并、TTS、空间检查等字段支持热更新，写入 `<world>/qq-world-settings.json`，不需要重启；连接参数、启停开关和媒体目录等仍通过 DSH `configEditor` 保存到当前 profile 的 `cordis.patch.yml`。
+页面会从宿主同步世界列表、Agent 预设、语音 provider（含 `dsh-xiaomi-tts` 的音色表）、已见过的 QQ 私聊/群、OneBot 地址和账号。白名单、黑名单、触发规则、上下文、消息合并、TTS 参数、接话模式、表情库、聊天日志、入站预处理、空间检查等字段支持热更新，写入 `<world>/qq-world-settings.json`，不需要重启；连接参数、启停开关、媒体目录等仍通过 DSH `configEditor` 保存到当前 profile 的 `cordis.patch.yml`。
 
 ---
 
@@ -344,9 +395,12 @@ dsh plugin --profile <profile> remove dsh-world-qq
 | `ownerQQ` | 空 | 主人 QQ，用于家会话绑定和主人判断 |
 | `allowPrivate` | `[]` | 允许的私聊 QQ 号列表 |
 | `allowGroups` | `[]` | 允许的群号列表 |
+| `blockPrivate` | `[]` | 拒绝的私聊 QQ 号；优先于白名单 |
+| `blockGroups` | `[]` | 拒绝的群号；优先于白名单 |
 | `groupTrigger` | `mention` | 群聊默认触发方式：`mention` 或 `all` |
 | `groupTriggers` | `{}` | 按群覆盖触发方式，例如 `{ "123456": "all" }` |
-| `groupKeywords` | `[]` | 群聊关键词，命中即触发 |
+| `groupKeywords` | `[]` | 群聊关键词（全局），命中即触发 |
+| `groupKeywordGroups` | `{}` | 按群覆盖关键词，例如 `{ "123456": ["关键词"] }`；`group_settings` 工具写入 |
 | `aliases` | `{}` | 群/私聊备注名，用于展示 |
 | `autoReply` | `true` | 是否自动回复 |
 | `contextMessages` | `6` | 保留的最近上下文条数，0–50 |
@@ -367,6 +421,42 @@ dsh plugin --profile <profile> remove dsh-world-qq
 | `splitSentences` | `false` | 按句子拆成多条短消息发送 |
 | `ttsEnabled` | `false` | 允许模型用 `[[tts:...]]` 显式请求语音 |
 | `ttsMaxChars` | `200` | 单条 TTS 最大字数，1–1000 |
+| `ttsProvider` | 空 | 指定语音 provider；留空用宿主默认 |
+| `ttsVoice` | 空 | 音色 id；留空用 provider 当前音色 |
+| `ttsInstruction` | 空 | 声音风格描述，支持风格控制时生效 |
+| `ttsRate` | `0` | 语速倍率；0 表示用服务默认 |
+| `ttsFormat` | `auto` | 音频格式：`auto` / `silk` / `wav` / `mp3` |
+| `ttsFallbackText` | `true` | 合成失败时改发文字 |
+| `authorityEnabled` | `true` | 启用 1–5 级权限；关闭后除主人外都按 1 级 |
+| `chatModeEnabled` | `true` | 启用按会话的接话模式 |
+| `chattyChance` | `0.2` | `chatty` 模式下未被叫到时的插话概率，0–1 |
+| `chattyCooldownMinutes` | `10` | 同一会话两次插话的最短间隔，1–1440 |
+| `chatlogEnabled` | `true` | 记录持久化聊天日志 |
+| `chatlogMaxMb` | `8` | 聊天日志大小上限，1–64 |
+| `collectStickers` | `true` | 自动收集收到的表情到表情库 |
+| `stickerLibraryDir` | `qq表情库` | 表情库目录（相对角色房间）；修改后需重启 |
+| `stickerMaxPerAccount` | `500` | 每个机器人账号最多保存的表情数，50–2000 |
+| `preprocessGif` | `true` | GIF 转 3×3 关键帧网格 |
+| `preprocessLongImage` | `true` | 长截图自动分段 |
+| `preprocessVideo` | `false` | 视频生成 3×3 分镜 |
+| `preprocessDir` | `qq图片预览` | 预览图目录（相对角色房间） |
+| `ffmpegPath` | 空 | FFmpeg 路径；留空用 `PATH` 或 `DSH_FFMPEG_PATH` |
+| `dedupeTtlHours` | `6` | 入站消息去重记录的保留时长，1–168 |
+| `imagegenEnabled` | `false` | 启用生图 |
+| `imagegenBaseUrl` | 空 | OpenAI 兼容网关地址；空的 `/v1` 会自动补 |
+| `imagegenModel` | 空 | 生图模型名，留空用服务默认 |
+| `imagegenSize` | `1024x1024` | 默认图片尺寸 |
+| `imagegenDir` | `qq生图` | 生图保存目录（相对角色房间） |
+| `imagegenMinLevel` | `2` | 画图所需最低权限，1–5 |
+| `songEnabled` | `false` | 启用点歌 |
+| `songDir` | `qq点歌` | 曲库目录（相对角色房间） |
+| `rvcEndpoint` | 空 | 可选的外部翻唱服务地址 |
+| `memeEnabled` | `false` | 启用梗知识库 |
+| `memeSyncUrl` | 空 | 可选的远程梗库 JSON 地址 |
+| `bilibiliEnabled` | `false` | 启用 B 站解析 |
+| `bilibiliAutoPreview` | `true` | 收到链接时自动补充视频信息 |
+| `bilibiliSaveCover` | `true` | 保存封面到房间 |
+| `bilibiliDir` | `qqB站` | B 站封面保存目录（相对角色房间） |
 | `qzoneWatch` | `false` | 定时检查 QQ 空间新评论/回复并唤醒世界 |
 | `qzoneWatchMinutes` | `5` | 空间检查间隔，5–60 分钟 |
 | `heartbeatSeconds` | `30` | 主动心跳间隔，0 关闭，最大 300 |
@@ -392,7 +482,7 @@ QQ 参数按以下顺序合并，后面的覆盖前面的：
 2. profile 配置里的 `config.qq`
 3. `<world>/qq-world-settings.json`（配置页保存的热更新字段）
 
-配置页中可热更新的字段包括白名单、自动回复、静音时间、群触发/关键词、备注、上下文条数、消息合并、`forwardOwn`、`ownerAlwaysReply`、`splitSentences`、`ttsEnabled`、`ttsMaxChars`、`qzoneWatch` 等；连接参数、启停开关、媒体目录/上限等修改后会通过 `configEditor` 保存并重载插件。
+配置页中可热更新的字段包括白名单、黑名单、自动回复、静音时间、群触发/关键词、备注、上下文条数、消息合并、`forwardOwn`、`ownerAlwaysReply`、`splitSentences`、TTS 相关参数、权限/接话模式开关、聊天日志、表情库收集、入站预处理、`qzoneWatch` 等；连接参数、启停开关、媒体目录/上限等修改后会通过 `configEditor` 保存并重载插件。
 
 ---
 
@@ -406,7 +496,8 @@ QQ 参数按以下顺序合并，后面的覆盖前面的：
 | `[[voice:路径]]` | 发送房间内语音 |
 | `[[video:路径]]` | 发送房间内视频 |
 | `[[file:路径]]` | 发送房间内文件 |
-| `[[sticker:名称或序号]]` | 发送收藏表情；也可填房间内表情图片路径 |
+| `[[sticker:名称或序号]]` | 发送表情：先查本地表情库（按图片发），再退回 QQ 收藏表情；也可填房间内表情图片路径 |
+| `[[song:歌名或序号]]` | 从房间曲库里点一首歌，作为语音发送 |
 | `[[tts:要念的文字]]` | 请求 TTS 合成并发送语音（需开启 `ttsEnabled` 且有可用语音服务） |
 | `[[face:id]]` | 发送 QQ 系统表情 |
 | `[[at:QQ]]` | `@` 指定 QQ |
@@ -426,13 +517,25 @@ QQ 参数按以下顺序合并，后面的覆盖前面的：
 | 工具 | 作用 |
 | --- | --- |
 | `qq_chats` | 列出可访问的私聊/群聊及未读数量 |
-| `qq_history` | 读取聊天记录，读取后标记已读 |
+| `qq_history` | 读取聊天记录（OneBot 优先，失败回退缓存），读取后标记已读 |
+| `chat_history` | 读取持久化聊天日志，支持按 `nextBefore` 向前翻页 |
+| `search_chatlog` | 按关键词跨天搜索聊天日志，可限定会话和时间范围；不限定会话时需要 3 级及以上 |
 | `qq_send` | 发送消息、戳一戳、发说说；会拒绝在当前 QQ 回合重复发送同一会话 |
+| `send_message` | 跨会话发送的管理版本，需要 4 级及以上 |
+| `read_forward` | 展开指定 ID 的合并转发，按顺序列出每条消息 |
 | `qq_recall` | 撤回消息 |
 | `qq_react` | 表情回应 |
 | `qq_members` | 查询群成员 |
-| `qq_stickers` | 列出收藏表情及名称/序号 |
+| `qq_stickers` | 列出 QQ 收藏表情及名称/序号 |
+| `qq_sticker_library` | 查看当前账号的本地表情库 |
+| `qq_sticker_annotate` / `qq_sticker_delete` | 给表情改名 / 删除表情（3 级及以上） |
+| `group_settings` | 查看或修改群触发方式、接话模式、按群关键词、白名单/黑名单（4 级及以上） |
+| `qq_authority` | 查看或修改 QQ 用户权限等级（4 级及以上） |
 | `qq_file` | 读取已下载到房间的文件 |
+| `draw_image` | 生成图片并发到当前会话（需要生图开启且权限达标） |
+| `song_list` / `sing_song` | 查看曲库 / 点一首歌作为语音发送，可走 RVC 翻唱 |
+| `lookup_meme` / `record_meme` | 查询或记录网络热梗 |
+| `bilibili_video` | 解析 BV 号、av 号、完整链接或 b23.tv 短链 |
 
 ### QQ 空间工具
 
@@ -451,9 +554,22 @@ QQ 参数按以下顺序合并，后面的覆盖前面的：
 
 > QQ 空间工具依赖 OneBot 实现支持 SnowLuma 空间扩展；不支持时会返回明确的失败提示。
 
-### 主人私聊命令
+### 聊天内管理指令
 
-主人私聊支持简单命令：`/ping`、`/status`、`/help`。
+1 级及以上可用 `/ping`、`/whoami`、`/help`；4 级及以上（管理员、主人）还能直接管理：
+
+| 指令 | 作用 |
+| --- | --- |
+| `/status` | 运行状态、白名单/黑名单、待发队列、当前会话模式 |
+| `/mode [silent\|quiet\|normal\|chatty\|active] [分钟]` | 查看或设置当前会话接话模式，带分钟数为临时设置 |
+| `/mute [分钟]` · `/unmute` | 临时静默（只看不回）与恢复 |
+| `/wl add\|del <群号或QQ号>` · `/bl add\|del <群号或QQ号>` | 白名单/黑名单；群里不发号码就作用于当前群 |
+| `/auth <QQ号> <等级>` · `/auth list` · `/auth del <QQ号>` | 权限管理；只能授予比自己低的等级 |
+| `/sticker [list\|del 名称]` | 查看或删除本地表情 |
+| `/sing [歌名\|序号]` | 点歌；不填参数列出曲库 |
+| `/meme [数量] 关键词` | 查梗知识库 |
+
+也可以直接说「将此群添加至白名单」「把 @某人 设为二级」「静默半小时」「恢复说话」。群里的口头指令需要 `@` 到机器人；私聊里不用。
 
 ---
 
@@ -463,20 +579,33 @@ QQ 参数按以下顺序合并，后面的覆盖前面的：
 
 | 路径 | 用途 |
 | --- | --- |
-| `<world>/qq-world-settings.json` | 热更新配置（白名单、触发、上下文、媒体开关等） |
+| `<world>/qq-world-settings.json` | 热更新配置（白名单、黑名单、触发、上下文、TTS、预处理等） |
 | `<world>/qq-world-contexts.json` | 最近聊天上下文缓存 |
+| `<world>/qq-world-permissions.json` | 1–5 级权限 |
+| `<world>/qq-world-chatmodes.json` | 会话接话模式与临时静默 |
+| `<world>/qq-world-chatlog.jsonl`（轮转到 `.1`） | 持久化聊天日志 |
+| `<world>/qq-world-stickers.json` | 表情库索引（按机器人账号） |
+| `<world>/qq-world-seen.json` | 入站消息去重记录 |
+| `<world>/qq-voice-history.jsonl` | TTS 发送历史（只存文字摘要） |
+| `<world>/qq-memes.jsonl` | 梗知识库（可手工编辑） |
 | `<world>/qq-world-outbox.json` | 持久化发送队列 |
 | `<world>/archive.sqlite` | 复用世界的 `channelSessions` 表保存会话映射 |
 | `<world>/room/qq收到的文件` | 下载的入站文件/群文件 |
 | `<world>/room/qq收到的视频` | 下载的入站视频 |
 | `<world>/room/qq收到的表情` | 下载的入站表情 |
+| `<world>/room/qq表情库` | 表情库图片（按机器人账号分目录） |
+| `<world>/room/qq图片预览` | GIF 网格、长图分段、视频分镜的预览图 |
+| `<world>/room/qq生图` | 模型生成的图片 |
+| `<world>/room/qq点歌` | 曲库（主人自己放的音频）与翻唱结果 |
+| `<world>/room/qqB站` | B 站视频封面 |
 
 敏感信息处理：
 
 - OneBot Access Token 和 ASR API Key 通过 DSH `credentials` 保存，不写入 `cordis.patch.yml`
 - 旧的世界 `qq-native.json` 或手动配置中的值仍作为后备读取
 - 白名单之外的消息会被拦截，且不会触发转发展开、群资料查询或媒体下载
-- 入站消息按 `selfId + message_id` 去重，无 ID 时使用发送者/时间/内容指纹
+- 入站消息按 `selfId + message_id` 去重，无 ID 时使用发送者/时间/内容指纹；去重记录会落盘，重启后短时间内仍然有效
+- 权限等级按 QQ 号保存，和机器人账号无关；表情库按机器人账号隔离
 
 ---
 
@@ -492,7 +621,21 @@ QQ 参数按以下顺序合并，后面的覆盖前面的：
 
 ### 群里 `@` 了但没回复
 
-依次检查：群号是否在 `allowGroups`、`groupTrigger` / `groupTriggers` 是否正确、`autoReply` 是否开启、`mutedUntil` 是否在静音期、OneBot 是否把消息送到了插件。主人可在群内用 `ownerAlwaysReply` 免 `@`。
+依次检查：群号是否在 `allowGroups`、是否被加进了 `blockGroups`、`groupTrigger` / `groupTriggers` 是否正确、该会话的接话模式是不是 `silent` / `quiet`、`autoReply` 是否开启、`mutedUntil` 是否在静音期、OneBot 是否把消息送到了插件。主人可在群内用 `ownerAlwaysReply` 免 `@`。
+
+### 权限或接话模式不生效
+
+先确认 `authorityEnabled`、`chatModeEnabled` 没有被关掉；`/status` 会显示当前会话模式和黑白名单。等级只影响需要权限的工具，普通聊天仍由白名单和触发规则决定。用 `/mode` 查看具体来源（跟随默认、单独设置、临时）。
+
+### GIF / 长截图 / 视频没有预览图
+
+预处理需要本机 FFmpeg。先确认 `ffmpeg -version` 能执行，或在配置页填写 `ffmpegPath`、设置环境变量 `DSH_FFMPEG_PATH`。找不到 FFmpeg 时插件会自动跳过预处理，消息本身不受影响；三个开关也可以单独关闭。
+
+### 生图 / 点歌 / B 站不工作
+
+- 生图：确认 `imagegenEnabled`、`imagegenBaseUrl` 和凭据 `dsh-world-qq/imagegen-api-key` 都已配置；调用失败时工具会返回服务端原始错误
+- 点歌：曲库目录里要有 mp3/wav/flac；`/sing` 不填参数会列出当前曲库，RVC 翻唱还需要配置 `rvcEndpoint`
+- B 站：公开接口在部分网络下会返回 `-412`，可选配置凭据 `dsh-world-qq/bilibili-cookie`；解析失败只记日志，不影响聊天
 
 ### 语音显示未识别
 
@@ -534,4 +677,4 @@ dsh plugin --profile web remove dsh-world-qq
 
 并清理 profile `cordis.patch.yml` 中的 `dsh-world-qq` 配置条目。
 
-当前版本：`0.12.0`（见 `package.json`）。
+当前版本：`0.14.0`（见 `package.json`）。
